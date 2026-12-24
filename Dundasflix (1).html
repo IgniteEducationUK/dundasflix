@@ -1,0 +1,1623 @@
+<!DOCTYPE html>
+<html lang="en-GB" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dundasflix — Carl's DVDs and BluRays Catalogue</title>
+  <meta name="description" content="Searchable, Netflix-style media storefront for Carl's DVDs and BluRays collection across Plex, Google TV, and YouTube." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif']
+          },
+          colors: {
+            brand: {
+              DEFAULT: '#ff9900',
+              hover: '#e68a00',
+              soft: 'rgba(255, 153, 0, 0.14)'
+            },
+            surface: {
+              bg: '#0b0b0e',
+              card: '#141419',
+              elevated: '#1b1b22'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    html, body {
+      background-color: #0b0b0e;
+      color: #f4f4f5;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0b0e;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2b2b36;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f4e;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Hero backdrop sheen */
+    .hero-vignette {
+      background:
+        linear-gradient(180deg, rgba(11, 11, 14, 0.55) 0%, rgba(11, 11, 14, 0.25) 35%, rgba(11, 11, 14, 0.92) 82%, #0b0b0e 100%),
+        linear-gradient(90deg, rgba(11, 11, 14, 0.95) 0%, rgba(11, 11, 14, 0.6) 45%, rgba(11, 11, 14, 0.15) 100%);
+    }
+    /* Poster hover lift */
+    .poster-card {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    @media (hover: hover) {
+      .poster-card:hover {
+        transform: translateY(-4px) scale(1.015);
+        box-shadow: 0 18px 34px -10px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 153, 0, 0.45);
+      }
+    }
+    .poster-pattern {
+      background-image:
+        radial-gradient(circle at 18% 20%, rgba(255, 255, 255, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 82% 80%, rgba(0, 0, 0, 0.35) 0%, transparent 55%);
+    }
+    .poster-grid-lines {
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+    .modal-fade {
+      animation: fadeIn 0.18s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-enter {
+      animation: toastSlide 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0b0b0e] text-zinc-100 antialiased selection:bg-[#ff9900]/30 selection:text-white">
+
+  <!-- Sticky Navigation Bar -->
+  <header id="mainNav" class="sticky top-0 z-40 w-full border-b border-white/10 bg-[#0b0b0e]/85 backdrop-blur-md transition-colors duration-200">
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6 lg:px-8">
+      <!-- Brand Wordmark & Live Status -->
+      <div class="flex min-w-0 items-center gap-3">
+        <a href="#top" class="flex shrink-0 items-center gap-2.5 focus:outline-none">
+          <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-[#ff9900] to-[#d97706] shadow-lg shadow-[#ff9900]/20">
+            <span class="text-lg font-black tracking-tighter text-[#0b0b0e]">D</span>
+          </div>
+          <span class="text-lg font-black tracking-tight text-white sm:text-xl">
+            DUNDAS<span class="text-[#ff9900]">FLIX</span>
+          </span>
+        </a>
+
+        <span id="syncIndicator" class="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-zinc-300 md:inline-flex">
+          <span id="syncDot" class="h-2 w-2 rounded-full bg-amber-400"></span>
+          <span id="syncText">Initialising</span>
+        </span>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+        <button id="refreshSheetBtn" type="button" title="Refresh from Google Sheet" class="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#141419] px-2.5 py-2 text-xs font-semibold text-zinc-100 transition hover:bg-[#1f1f27] active:scale-95 sm:px-3 sm:text-sm cursor-pointer">
+          <svg id="refreshIcon" class="h-4 w-4 text-[#ff9900]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span class="hidden sm:inline">Sync Now</span>
+        </button>
+
+        <button id="syncSheetBtn" type="button" title="Import or Sync Sheet" class="inline-flex items-center gap-1.5 rounded-lg border border-[#ff9900]/40 bg-[#141419] px-2.5 py-2 text-xs font-semibold text-[#ff9900] transition hover:bg-[#ff9900]/10 active:scale-95 sm:px-3 sm:text-sm cursor-pointer">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span class="hidden lg:inline">Import / Sync Sheet</span>
+        </button>
+
+        <button id="shareBtn" type="button" title="Copy Share Link" class="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#141419] px-2.5 py-2 text-xs font-semibold text-zinc-200 transition hover:bg-[#1f1f27] active:scale-95 sm:px-3 sm:text-sm cursor-pointer">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+          </svg>
+          <span class="hidden xl:inline">Copy Share Link</span>
+        </button>
+
+        <button id="addTitleBtn" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-[#ff9900] px-3 py-2 text-xs font-bold text-[#0b0b0e] shadow-lg shadow-[#ff9900]/20 transition hover:bg-[#e68a00] active:scale-95 sm:px-3.5 sm:text-sm cursor-pointer">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>Add Title</span>
+        </button>
+      </div>
+    </div>
+    <!-- Mobile sync status bar -->
+    <div class="flex items-center justify-between border-t border-white/5 bg-[#0e0e13] px-4 py-1.5 text-[11px] text-zinc-400 md:hidden">
+      <span class="inline-flex items-center gap-1.5">
+        <span id="syncDotMobile" class="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
+        <span id="syncTextMobile">Initialising</span>
+      </span>
+      <span id="mobileCountBadge" class="font-medium text-zinc-300"></span>
+    </div>
+  </header>
+
+  <main id="top" class="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
+
+    <!-- Featured Hero Banner -->
+    <section class="relative mt-4 overflow-hidden rounded-2xl border border-white/10 bg-[#141419] shadow-2xl sm:mt-6">
+      <div id="heroBackdrop" class="relative min-h-[270px] w-full transition-all duration-500 sm:min-h-[340px]">
+        <div class="hero-vignette absolute inset-0"></div>
+        <div class="relative z-10 flex h-full min-h-[270px] flex-col justify-end p-5 sm:min-h-[340px] sm:p-8 lg:p-10">
+          <div class="mb-3 flex flex-wrap items-center gap-2">
+            <span class="rounded-md border border-[#ff9900]/40 bg-[#ff9900]/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#ff9900]">
+              Featured from DVDs &amp; BluRays
+            </span>
+            <span id="heroType" class="rounded-md border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-zinc-100">
+              MOVIE
+            </span>
+          </div>
+
+          <div id="heroBadges" class="mb-3 flex flex-wrap items-center gap-1.5"></div>
+
+          <h1 id="heroTitle" class="max-w-3xl text-3xl font-black tracking-tight text-white sm:text-4xl lg:text-5xl">
+            2001: A Space Odyssey
+          </h1>
+
+          <p id="heroMeta" class="mt-2.5 max-w-2xl text-sm leading-relaxed text-zinc-300 sm:text-base">
+            Available from Carl's DVDs and BluRays catalogue.
+          </p>
+
+          <div class="mt-5 flex flex-wrap items-center gap-3">
+            <button id="heroDetailsBtn" type="button" class="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-[#0b0b0e] shadow-lg transition hover:bg-zinc-200 active:scale-95 cursor-pointer">
+              <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>View Details</span>
+            </button>
+
+            <button id="heroCycleBtn" type="button" class="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/20 active:scale-95 cursor-pointer">
+              <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span>Next Feature</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Search, Filters & Alphabetical Quick-Filter -->
+    <section class="mt-6 rounded-2xl border border-white/10 bg-[#141419] p-4 shadow-xl sm:p-5">
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-12">
+        <!-- Search Input -->
+        <div class="relative md:col-span-6">
+          <svg class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 105.1 5.1a7.5 7.5 0 0011.55 11.55z" />
+          </svg>
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="Search Carl's collection by title or platform..."
+            class="w-full rounded-xl border border-white/10 bg-[#0b0b0e] py-2.5 pl-10 pr-4 text-sm text-white placeholder-zinc-500 transition focus:border-[#ff9900] focus:outline-none focus:ring-2 focus:ring-[#ff9900]/20"
+          />
+        </div>
+
+        <!-- Type Dropdown -->
+        <div class="md:col-span-3">
+          <select id="typeFilter" aria-label="Filter by type" class="w-full rounded-xl border border-white/10 bg-[#0b0b0e] px-3.5 py-2.5 text-sm font-medium text-zinc-100 transition focus:border-[#ff9900] focus:outline-none focus:ring-2 focus:ring-[#ff9900]/20 cursor-pointer">
+            <option value="All">All Types</option>
+            <option value="MOVIE">Movies</option>
+            <option value="TV">TV Shows</option>
+          </select>
+        </div>
+
+        <!-- Sort Dropdown -->
+        <div class="md:col-span-3">
+          <select id="sortFilter" aria-label="Sort titles" class="w-full rounded-xl border border-white/10 bg-[#0b0b0e] px-3.5 py-2.5 text-sm font-medium text-zinc-100 transition focus:border-[#ff9900] focus:outline-none focus:ring-2 focus:ring-[#ff9900]/20 cursor-pointer">
+            <option value="title-asc">Sort: Title A–Z</option>
+            <option value="title-desc">Sort: Title Z–A</option>
+            <option value="recent">Sort: Recently Added</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Platform Filter Chips & Results Counter -->
+      <div class="mt-4 flex flex-col gap-3 border-t border-white/10 pt-4 lg:flex-row lg:items-center lg:justify-between">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="mr-1 text-[11px] font-bold uppercase tracking-wider text-zinc-400">Stream on:</span>
+          <button type="button" data-platform="All" class="platform-chip rounded-full border border-[#ff9900] bg-[#ff9900] px-3 py-1.5 text-xs font-bold text-[#0b0b0e] transition cursor-pointer">All</button>
+          <button type="button" data-platform="Plex" class="platform-chip rounded-full border border-white/15 bg-[#0b0b0e] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-white/30 cursor-pointer">Plex</button>
+          <button type="button" data-platform="Google TV" class="platform-chip rounded-full border border-white/15 bg-[#0b0b0e] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-white/30 cursor-pointer">Google TV</button>
+          <button type="button" data-platform="Both" class="platform-chip rounded-full border border-white/15 bg-[#0b0b0e] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-white/30 cursor-pointer">Both Plex &amp; Google TV</button>
+          <button type="button" data-platform="YouTube" class="platform-chip rounded-full border border-white/15 bg-[#0b0b0e] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-white/30 cursor-pointer">YouTube</button>
+        </div>
+
+        <div class="flex items-center justify-between gap-4 sm:justify-start">
+          <p id="resultsCount" class="text-xs font-medium text-zinc-400">Showing 0 titles of 0</p>
+          <button id="clearFiltersQuick" type="button" class="text-xs font-semibold text-[#ff9900] hover:underline cursor-pointer">
+            Clear Filters
+          </button>
+        </div>
+      </div>
+
+      <!-- Alphabetical Quick-Filter Bar -->
+      <div id="alphaBar" class="no-scrollbar mt-4 flex items-center gap-1.5 overflow-x-auto pb-1"></div>
+    </section>
+
+    <!-- Catalogue Grid -->
+    <section class="mt-6">
+      <div id="catalogueGrid" class="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"></div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="hidden rounded-2xl border border-white/10 bg-[#141419] px-6 py-16 text-center">
+        <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-white/5 text-zinc-400">
+          <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 105.1 5.1a7.5 7.5 0 0011.55 11.55z" />
+          </svg>
+        </div>
+        <h2 class="text-lg font-bold text-white">No matching titles found</h2>
+        <p class="mt-1 text-sm text-zinc-400">Try adjusting your search term, platform filter, or alphabetical selection.</p>
+        <button id="clearFiltersEmpty" type="button" class="mt-5 rounded-lg bg-[#ff9900] px-4 py-2 text-sm font-bold text-[#0b0b0e] transition hover:bg-[#e68a00] cursor-pointer">
+          Clear All Filters
+        </button>
+      </div>
+
+      <!-- Load More Pagination -->
+      <div id="loadMoreWrap" class="mt-8 hidden flex-col items-center gap-2.5 text-center">
+        <p id="loadMoreInfo" class="text-xs text-zinc-400"></p>
+        <button id="loadMoreBtn" type="button" class="inline-flex items-center gap-2 rounded-xl border border-[#ff9900]/50 bg-[#141419] px-6 py-3 text-sm font-bold text-[#ff9900] shadow-lg transition hover:bg-[#ff9900] hover:text-[#0b0b0e] active:scale-95 cursor-pointer">
+          Load More Titles
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-white/10 bg-[#0b0b0e] py-8 text-center text-xs text-zinc-500">
+    <p>Dundasflix — Personal Media Catalogue for Carl's DVDs and BluRays.</p>
+    <p class="mt-1">Live catalogue synced from Google Sheets with local browser caching for fast mobile loading.</p>
+  </footer>
+
+  <!-- Title Detail Modal -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+    <div class="modal-fade relative w-full max-w-2xl overflow-hidden rounded-2xl border border-white/15 bg-[#141419] shadow-2xl">
+      <button id="closeDetailBtn" type="button" aria-label="Close details" class="absolute right-3 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-zinc-200 transition hover:bg-black hover:text-white cursor-pointer">
+        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+
+      <div id="detailBanner" class="h-32 w-full sm:h-40"></div>
+
+      <div class="relative -mt-16 px-5 pb-6 sm:px-7">
+        <div class="flex flex-col gap-5 sm:flex-row sm:items-end">
+          <div id="detailPosterWrap" class="w-28 shrink-0 overflow-hidden rounded-xl border-2 border-white/20 shadow-2xl sm:w-36"></div>
+          <div class="min-w-0 flex-1 pb-1">
+            <span id="detailType" class="inline-block rounded-md border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-zinc-200">
+              MOVIE
+            </span>
+            <h2 id="detailTitle" class="mt-2 text-2xl font-black leading-tight text-white sm:text-3xl"></h2>
+          </div>
+        </div>
+
+        <div class="mt-6 border-t border-white/10 pt-5">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Available to stream on</p>
+          <div id="detailPlatforms" class="mt-2.5 flex flex-wrap gap-2"></div>
+        </div>
+
+        <div class="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t border-white/10 pt-5">
+          <button id="editTitleBtn" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#1b1b22] px-4 py-2 text-sm font-semibold text-zinc-100 transition hover:bg-white/10 cursor-pointer">
+            Edit Title
+          </button>
+          <button id="deleteTitleBtn" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-400 transition hover:bg-red-500/20 cursor-pointer">
+            Delete
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Title Modal -->
+  <div id="formModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+    <div class="modal-fade relative w-full max-w-lg rounded-2xl border border-white/15 bg-[#141419] p-6 shadow-2xl">
+      <div class="mb-5 flex items-center justify-between">
+        <h2 id="formModalTitle" class="text-xl font-black text-white">Add Title</h2>
+        <button id="closeFormBtn" type="button" aria-label="Close form" class="flex h-8 w-8 items-center justify-center rounded-full bg-white/5 text-zinc-300 transition hover:bg-white/15 cursor-pointer">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="titleForm" class="space-y-4">
+        <input id="fieldId" type="hidden" />
+
+        <div>
+          <label for="fieldTitle" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-300">Title</label>
+          <input id="fieldTitle" type="text" required placeholder="e.g. Blade Runner" class="w-full rounded-xl border border-white/15 bg-[#0b0b0e] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#ff9900] focus:outline-none focus:ring-2 focus:ring-[#ff9900]/20" />
+        </div>
+
+        <div>
+          <label for="fieldType" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-300">Type</label>
+          <select id="fieldType" class="w-full rounded-xl border border-white/15 bg-[#0b0b0e] px-3.5 py-2.5 text-sm text-white focus:border-[#ff9900] focus:outline-none focus:ring-2 focus:ring-[#ff9900]/20">
+            <option value="MOVIE">Movie</option>
+            <option value="TV">TV Show</option>
+          </select>
+        </div>
+
+        <div>
+          <p class="mb-2 text-xs font-bold uppercase tracking-wider text-zinc-300">Stream On</p>
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-white/10 bg-[#0b0b0e] px-3 py-2.5 text-sm font-medium text-zinc-200 transition hover:border-[#ff9900]/50">
+              <input id="fieldPlex" type="checkbox" class="h-4 w-4 accent-[#ff9900]" />
+              <span>Plex</span>
+            </label>
+            <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-white/10 bg-[#0b0b0e] px-3 py-2.5 text-sm font-medium text-zinc-200 transition hover:border-blue-400/50">
+              <input id="fieldGoogleTV" type="checkbox" class="h-4 w-4 accent-blue-500" />
+              <span>Google TV</span>
+            </label>
+            <label class="flex cursor-pointer items-center gap-2.5 rounded-xl border border-white/10 bg-[#0b0b0e] px-3 py-2.5 text-sm font-medium text-zinc-200 transition hover:border-red-400/50">
+              <input id="fieldYouTube" type="checkbox" class="h-4 w-4 accent-red-500" />
+              <span>YouTube</span>
+            </label>
+          </div>
+          <p id="platformError" class="mt-1.5 hidden text-xs font-medium text-red-400">Please select at least one platform.</p>
+        </div>
+
+        <div class="flex items-center justify-end gap-2.5 pt-3">
+          <button id="cancelFormBtn" type="button" class="rounded-lg border border-white/15 bg-transparent px-4 py-2 text-sm font-semibold text-zinc-300 transition hover:bg-white/5 cursor-pointer">
+            Cancel
+          </button>
+          <button type="submit" class="rounded-lg bg-[#ff9900] px-5 py-2 text-sm font-bold text-[#0b0b0e] transition hover:bg-[#e68a00] cursor-pointer">
+            Save Title
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+    <div class="modal-fade w-full max-w-md rounded-2xl border border-white/15 bg-[#141419] p-6 shadow-2xl">
+      <h2 class="text-lg font-black text-white">Delete Title</h2>
+      <p id="confirmMessage" class="mt-2 text-sm leading-relaxed text-zinc-300">Are you sure you want to remove this title from your local catalogue?</p>
+      <div class="mt-6 flex items-center justify-end gap-2.5">
+        <button id="cancelDeleteBtn" type="button" class="rounded-lg border border-white/15 px-4 py-2 text-sm font-semibold text-zinc-300 transition hover:bg-white/5 cursor-pointer">
+          Cancel
+        </button>
+        <button id="confirmDeleteBtn" type="button" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-red-500 cursor-pointer">
+          Delete Title
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import / Sync Sheet Modal -->
+  <div id="syncModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+    <div class="modal-fade relative max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/15 bg-[#141419] p-6 shadow-2xl">
+      <div class="mb-5 flex items-center justify-between">
+        <div>
+          <h2 class="text-xl font-black text-white">Import / Sync Sheet</h2>
+          <p class="mt-0.5 text-xs text-zinc-400">Manage your live Google Sheets CSV source or import/export backups.</p>
+        </div>
+        <button id="closeSyncBtn" type="button" aria-label="Close sync modal" class="flex h-8 w-8 items-center justify-center rounded-full bg-white/5 text-zinc-300 transition hover:bg-white/15 cursor-pointer">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Import Mode -->
+      <div class="mb-5 rounded-xl border border-white/10 bg-[#0b0b0e] p-3.5">
+        <p class="mb-2 text-[11px] font-bold uppercase tracking-wider text-zinc-400">Sync / Import Mode</p>
+        <div class="flex flex-wrap gap-4 text-sm">
+          <label class="flex cursor-pointer items-center gap-2 text-zinc-200">
+            <input type="radio" name="importMode" value="replace" checked class="accent-[#ff9900]" />
+            <span>Replace current catalogue</span>
+          </label>
+          <label class="flex cursor-pointer items-center gap-2 text-zinc-200">
+            <input type="radio" name="importMode" value="merge" class="accent-[#ff9900]" />
+            <span>Merge new titles only</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Live Google Sheet CSV URL -->
+      <div class="mb-5">
+        <label for="sheetUrlInput" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-300">Published Google Sheet CSV URL</label>
+        <input id="sheetUrlInput" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" class="w-full rounded-xl border border-white/15 bg-[#0b0b0e] px-3.5 py-2.5 text-xs text-zinc-100 placeholder-zinc-500 focus:border-[#ff9900] focus:outline-none focus:ring-2 focus:ring-[#ff9900]/20 sm:text-sm" />
+        <div class="mt-2.5 flex flex-wrap items-center gap-2">
+          <button id="fetchSheetBtn" type="button" class="rounded-lg bg-[#ff9900] px-4 py-2 text-sm font-bold text-[#0b0b0e] transition hover:bg-[#e68a00] cursor-pointer">
+            Sync URL
+          </button>
+          <button id="resetSheetUrlBtn" type="button" class="rounded-lg border border-white/15 bg-transparent px-3 py-2 text-xs font-semibold text-zinc-300 transition hover:bg-white/5 cursor-pointer">
+            Reset to Default URL
+          </button>
+        </div>
+      </div>
+
+      <!-- Drag-and-Drop CSV Upload -->
+      <div id="csvDropZone" class="mb-5 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-white/15 bg-[#0b0b0e] px-4 py-6 text-center transition hover:border-[#ff9900]/60">
+        <svg class="mb-2 h-7 w-7 text-[#ff9900]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+        </svg>
+        <p class="text-sm font-semibold text-white">Drop a local CSV file here</p>
+        <p class="mt-1 text-xs text-zinc-400">Automatically skips leading Search: rows and reads Title, Stream on, and TV or Movie.</p>
+        <label class="mt-3 cursor-pointer rounded-lg border border-white/15 bg-[#1b1b22] px-3.5 py-1.5 text-xs font-semibold text-zinc-100 transition hover:bg-white/10">
+          Choose CSV File
+          <input id="importCsvInput" type="file" accept=".csv,text/csv" class="hidden" />
+        </label>
+      </div>
+
+      <!-- Export & JSON Backup -->
+      <div class="border-t border-white/10 pt-4">
+        <p class="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">Backup &amp; Export</p>
+        <div class="flex flex-wrap gap-2">
+          <button id="exportCsvBtn" type="button" class="rounded-lg border border-white/15 bg-[#1b1b22] px-3.5 py-2 text-xs font-semibold text-zinc-100 transition hover:bg-white/10 cursor-pointer">
+            Export CSV
+          </button>
+          <button id="exportJsonBtn" type="button" class="rounded-lg border border-white/15 bg-[#1b1b22] px-3.5 py-2 text-xs font-semibold text-zinc-100 transition hover:bg-white/10 cursor-pointer">
+            Export JSON
+          </button>
+          <label class="cursor-pointer rounded-lg border border-white/15 bg-[#1b1b22] px-3.5 py-2 text-xs font-semibold text-zinc-100 transition hover:bg-white/10">
+            Import JSON
+            <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="pointer-events-none fixed bottom-4 left-4 right-4 z-[60] flex flex-col items-end gap-2 sm:left-auto sm:w-96"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ------------------------------------------------------------
+       * 1. CONFIGURATION & FALLBACK STARTER CATALOGUE
+       * ------------------------------------------------------------ */
+      const DEFAULT_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSli7C5XIGvQTlhtSb2WvMEf5_U9S-PNskUxGwIGVOV4oJ6_s92o0gj9alDvYVqPdGjSvXQd0-XK__u/pub?gid=609663527&single=true&output=csv";
+      const CACHE_STORAGE_KEY = "dundasflix_catalogue_cache_v1";
+      const SHEET_URL_STORAGE_KEY = "dundasflix_sheet_csv_url_v1";
+      const PAGE_SIZE = 60;
+
+      const SEED_CATALOGUE = [
+        { id: 'seed-1', title: '10 Things I Hate About You', platforms: ['Plex'], type: 'MOVIE', addedAt: 1001 },
+        { id: 'seed-2', title: '2001: A Space Odyssey', platforms: ['Plex', 'Google TV'], type: 'MOVIE', addedAt: 1002 },
+        { id: 'seed-3', title: 'Alien', platforms: ['Plex', 'Google TV'], type: 'MOVIE', addedAt: 1003 },
+        { id: 'seed-4', title: 'Aliens', platforms: ['Plex', 'Google TV'], type: 'MOVIE', addedAt: 1004 },
+        { id: 'seed-5', title: 'Amelie', platforms: ['Plex'], type: 'MOVIE', addedAt: 1005 },
+        { id: 'seed-6', title: 'American Beauty', platforms: ['Plex'], type: 'MOVIE', addedAt: 1006 },
+        { id: 'seed-7', title: 'An Inspector Calls', platforms: ['Plex'], type: 'MOVIE', addedAt: 1007 },
+        { id: 'seed-8', title: 'Arrival', platforms: ['Plex', 'Google TV'], type: 'MOVIE', addedAt: 1008 },
+        { id: 'seed-9', title: 'Avengers Assemble', platforms: ['Plex', 'Google TV'], type: 'MOVIE', addedAt: 1009 },
+        { id: 'seed-10', title: 'Babe', platforms: ['Plex'], type: 'MOVIE', addedAt: 1010 },
+        { id: 'seed-11', title: 'Back to the Future', platforms: ['Plex', 'Google TV'], type: 'MOVIE', addedAt: 1011 },
+        { id: 'seed-12', title: 'Bad Santa', platforms: ['Plex'], type: 'MOVIE', addedAt: 1012 },
+        { id: 'seed-13', title: 'Batman', platforms: ['Plex', 'Google TV'], type: 'MOVIE', addedAt: 1013 },
+        { id: 'seed-14', title: 'Beetlejuice', platforms: ['Plex', 'Google TV'], type: 'MOVIE', addedAt: 1014 },
+        { id: 'seed-15', title: 'Big', platforms: ['Plex'], type: 'MOVIE', addedAt: 1015 },
+        { id: 'seed-16', title: 'Big Bang Theory, The', platforms: ['Plex'], type: 'TV', addedAt: 1016 },
+        { id: 'seed-17', title: 'Black Books', platforms: ['Plex'], type: 'TV', addedAt: 1017 },
+        { id: 'seed-18', title: 'Blade', platforms: ['Plex'], type: 'MOVIE', addedAt: 1018 },
+        { id: 'seed-19', title: 'Blade Runner', platforms: ['Plex', 'Google TV'], type: 'MOVIE', addedAt: 1019 },
+        { id: 'seed-20', title: 'Blade Runner 2049', platforms: ['Plex', 'Google TV'], type: 'MOVIE', addedAt: 1020 }
+      ];
+
+      const POSTER_PALETTES = [
+        ['#1e1b4b', '#312e81', '#0f172a', '#fbbf24'],
+        ['#3b0764', '#581c87', '#09090b', '#e879f9'],
+        ['#064e3b', '#047857', '#0b0b0e', '#34d399'],
+        ['#450a0a', '#7f1d1d', '#0b0b0e', '#f87171'],
+        ['#172554', '#1d4ed8', '#090d16', '#60a5fa'],
+        ['#431407', '#9a3412', '#0c0a09', '#fb923c'],
+        ['#134e4a', '#0f766e', '#090d0c', '#2dd4bf'],
+        ['#27272a', '#3f3f46', '#09090b', '#ff9900'],
+        ['#312e81', '#4c1d95', '#0b0b0e', '#a78bfa'],
+        ['#4c0519', '#9f1239', '#09090b', '#fb7185']
+      ];
+
+      /* ------------------------------------------------------------
+       * 2. STATE & DOM REFERENCES
+       * ------------------------------------------------------------ */
+      const state = {
+        items: SEED_CATALOGUE.slice(),
+        filtered: [],
+        displayLimit: PAGE_SIZE,
+        platformFilter: 'All',
+        typeFilter: 'All',
+        letterFilter: 'All',
+        sortBy: 'title-asc',
+        search: '',
+        heroIndex: 1,
+        activeItem: null,
+        pendingDeleteId: null,
+        lastSyncedAt: null,
+        sheetUrl: DEFAULT_SHEET_CSV_URL
+      };
+
+      const el = {
+        syncDot: document.getElementById('syncDot'),
+        syncText: document.getElementById('syncText'),
+        syncDotMobile: document.getElementById('syncDotMobile'),
+        syncTextMobile: document.getElementById('syncTextMobile'),
+        mobileCountBadge: document.getElementById('mobileCountBadge'),
+        refreshSheetBtn: document.getElementById('refreshSheetBtn'),
+        refreshIcon: document.getElementById('refreshIcon'),
+        syncSheetBtn: document.getElementById('syncSheetBtn'),
+        shareBtn: document.getElementById('shareBtn'),
+        addTitleBtn: document.getElementById('addTitleBtn'),
+        heroBackdrop: document.getElementById('heroBackdrop'),
+        heroType: document.getElementById('heroType'),
+        heroBadges: document.getElementById('heroBadges'),
+        heroTitle: document.getElementById('heroTitle'),
+        heroMeta: document.getElementById('heroMeta'),
+        heroDetailsBtn: document.getElementById('heroDetailsBtn'),
+        heroCycleBtn: document.getElementById('heroCycleBtn'),
+        searchInput: document.getElementById('searchInput'),
+        typeFilter: document.getElementById('typeFilter'),
+        sortFilter: document.getElementById('sortFilter'),
+        platformChips: document.querySelectorAll('.platform-chip'),
+        alphaBar: document.getElementById('alphaBar'),
+        resultsCount: document.getElementById('resultsCount'),
+        clearFiltersQuick: document.getElementById('clearFiltersQuick'),
+        clearFiltersEmpty: document.getElementById('clearFiltersEmpty'),
+        grid: document.getElementById('catalogueGrid'),
+        emptyState: document.getElementById('emptyState'),
+        loadMoreWrap: document.getElementById('loadMoreWrap'),
+        loadMoreInfo: document.getElementById('loadMoreInfo'),
+        loadMoreBtn: document.getElementById('loadMoreBtn'),
+        detailModal: document.getElementById('detailModal'),
+        closeDetailBtn: document.getElementById('closeDetailBtn'),
+        detailBanner: document.getElementById('detailBanner'),
+        detailPosterWrap: document.getElementById('detailPosterWrap'),
+        detailType: document.getElementById('detailType'),
+        detailTitle: document.getElementById('detailTitle'),
+        detailPlatforms: document.getElementById('detailPlatforms'),
+        editTitleBtn: document.getElementById('editTitleBtn'),
+        deleteTitleBtn: document.getElementById('deleteTitleBtn'),
+        formModal: document.getElementById('formModal'),
+        formModalTitle: document.getElementById('formModalTitle'),
+        closeFormBtn: document.getElementById('closeFormBtn'),
+        cancelFormBtn: document.getElementById('cancelFormBtn'),
+        titleForm: document.getElementById('titleForm'),
+        fieldId: document.getElementById('fieldId'),
+        fieldTitle: document.getElementById('fieldTitle'),
+        fieldType: document.getElementById('fieldType'),
+        fieldPlex: document.getElementById('fieldPlex'),
+        fieldGoogleTV: document.getElementById('fieldGoogleTV'),
+        fieldYouTube: document.getElementById('fieldYouTube'),
+        platformError: document.getElementById('platformError'),
+        confirmModal: document.getElementById('confirmModal'),
+        confirmMessage: document.getElementById('confirmMessage'),
+        cancelDeleteBtn: document.getElementById('cancelDeleteBtn'),
+        confirmDeleteBtn: document.getElementById('confirmDeleteBtn'),
+        syncModal: document.getElementById('syncModal'),
+        closeSyncBtn: document.getElementById('closeSyncBtn'),
+        sheetUrlInput: document.getElementById('sheetUrlInput'),
+        fetchSheetBtn: document.getElementById('fetchSheetBtn'),
+        resetSheetUrlBtn: document.getElementById('resetSheetUrlBtn'),
+        csvDropZone: document.getElementById('csvDropZone'),
+        importCsvInput: document.getElementById('importCsvInput'),
+        exportCsvBtn: document.getElementById('exportCsvBtn'),
+        exportJsonBtn: document.getElementById('exportJsonBtn'),
+        importJsonInput: document.getElementById('importJsonInput'),
+        toastContainer: document.getElementById('toastContainer')
+      };
+
+      /* ------------------------------------------------------------
+       * 3. UTILITY FUNCTIONS
+       * ------------------------------------------------------------ */
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function hashString(str) {
+        let hash = 2166136261;
+        for (let i = 0; i < str.length; i++) {
+          hash ^= str.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        return hash >>> 0;
+      }
+
+      function getPalette(title) {
+        return POSTER_PALETTES[hashString(title || 'Dundasflix') % POSTER_PALETTES.length];
+      }
+
+      function formatSyncTimestamp(ts) {
+        if (!ts) return '';
+        try {
+          return new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+        } catch (err) {
+          return '';
+        }
+      }
+
+      function setSyncStatus(mode, text) {
+        const dotMap = {
+          live: 'bg-emerald-400',
+          syncing: 'bg-amber-400 animate-pulse',
+          cached: 'bg-sky-400',
+          offline: 'bg-zinc-400'
+        };
+        const dotClass = dotMap[mode] || 'bg-amber-400';
+        el.syncDot.className = 'h-2 w-2 rounded-full ' + dotClass;
+        el.syncText.textContent = text;
+        el.syncDotMobile.className = 'h-1.5 w-1.5 rounded-full ' + dotClass;
+        el.syncTextMobile.textContent = text;
+        el.mobileCountBadge.textContent = state.items.length.toLocaleString('en-GB') + ' titles';
+      }
+
+      function showToast(message, type) {
+        const tone = type === 'error'
+          ? 'border-red-500/40 bg-[#1a1112] text-red-200'
+          : type === 'success'
+            ? 'border-emerald-500/40 bg-[#111916] text-emerald-200'
+            : 'border-white/15 bg-[#1b1b22] text-zinc-100';
+
+        const toast = document.createElement('div');
+        toast.className = 'toast-enter pointer-events-auto w-full rounded-xl border px-4 py-3 text-sm font-medium shadow-2xl ' + tone;
+        toast.textContent = message;
+        el.toastContainer.appendChild(toast);
+
+        window.setTimeout(function () {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.25s ease';
+          window.setTimeout(function () {
+            toast.remove();
+          }, 260);
+        }, 3200);
+      }
+
+      function platformBadgeHtml(platform, size) {
+        const pad = size === 'lg' ? 'px-3 py-1.5 text-xs' : 'px-2 py-0.5 text-[10px]';
+        if (platform === 'Plex') {
+          return '<span class="inline-flex items-center rounded-md border border-[#ff9900]/40 bg-[#ff9900] ' + pad + ' font-extrabold uppercase tracking-wide text-[#0b0b0e]">Plex</span>';
+        }
+        if (platform === 'Google TV') {
+          return '<span class="inline-flex items-center rounded-md border border-blue-400/40 bg-blue-600 ' + pad + ' font-extrabold uppercase tracking-wide text-white">Google TV</span>';
+        }
+        if (platform === 'YouTube') {
+          return '<span class="inline-flex items-center rounded-md border border-red-400/40 bg-red-600 ' + pad + ' font-extrabold uppercase tracking-wide text-white">YouTube</span>';
+        }
+        return '<span class="inline-flex items-center rounded-md border border-white/20 bg-white/10 ' + pad + ' font-bold uppercase tracking-wide text-zinc-200">' + escapeHtml(platform) + '</span>';
+      }
+
+      function buildPosterHtml(item, compact) {
+        const pal = getPalette(item.title);
+        const h = hashString(item.title);
+        const angle = (h % 140) + 110;
+        const safeTitle = escapeHtml(item.title);
+        const titleSize = compact
+          ? 'text-[11px] leading-tight'
+          : item.title.length > 36
+            ? 'text-xs leading-snug sm:text-sm'
+            : item.title.length > 20
+              ? 'text-sm leading-snug sm:text-[15px]'
+              : 'text-base leading-tight sm:text-lg';
+        const initials = item.title
+          .replace(/[^A-Za-z0-9\s]/g, '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map(function (w) { return w[0]; })
+          .join('')
+          .toUpperCase() || 'DF';
+
+        const badges = (item.platforms || []).map(function (p) {
+          return platformBadgeHtml(p, 'sm');
+        }).join('');
+
+        return (
+          '<div class="relative aspect-[2/3] w-full overflow-hidden" style="background: linear-gradient(' + angle + 'deg, ' + pal[0] + ' 0%, ' + pal[1] + ' 48%, ' + pal[2] + ' 100%);">' +
+            '<div class="poster-pattern absolute inset-0"></div>' +
+            '<div class="poster-grid-lines absolute inset-0 opacity-60"></div>' +
+            '<div class="pointer-events-none absolute -right-4 top-8 select-none text-7xl font-black tracking-tighter opacity-[0.09]" style="color:' + pal[3] + ';">' + escapeHtml(initials) + '</div>' +
+            '<div class="relative z-10 flex h-full flex-col justify-between p-3">' +
+              '<div class="flex items-start justify-between gap-1.5">' +
+                '<span class="rounded bg-black/55 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-zinc-200 backdrop-blur-sm">' + escapeHtml(item.type) + '</span>' +
+                '<span class="h-1.5 w-6 rounded-full" style="background:' + pal[3] + ';"></span>' +
+              '</div>' +
+              '<div>' +
+                '<h3 class="line-clamp-3 font-black tracking-tight text-white drop-shadow-md ' + titleSize + '">' + safeTitle + '</h3>' +
+                '<div class="mt-2.5 flex flex-wrap gap-1">' + badges + '</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      /* ------------------------------------------------------------
+       * 4. CSV PARSING & LOCAL STORAGE
+       * ------------------------------------------------------------ */
+      function parseCsvRows(text) {
+        const rows = [];
+        let row = [];
+        let field = '';
+        let inQuotes = false;
+
+        for (let i = 0; i < text.length; i++) {
+          const ch = text[i];
+          const next = text[i + 1];
+
+          if (inQuotes) {
+            if (ch === '"' && next === '"') {
+              field += '"';
+              i++;
+            } else if (ch === '"') {
+              inQuotes = false;
+            } else {
+              field += ch;
+            }
+          } else {
+            if (ch === '"') {
+              inQuotes = true;
+            } else if (ch === ',') {
+              row.push(field.trim());
+              field = '';
+            } else if (ch === '\r') {
+              continue;
+            } else if (ch === '\n') {
+              row.push(field.trim());
+              rows.push(row);
+              row = [];
+              field = '';
+            } else {
+              field += ch;
+            }
+          }
+        }
+        if (field.length > 0 || row.length > 0) {
+          row.push(field.trim());
+          rows.push(row);
+        }
+        return rows;
+      }
+
+      function normalisePlatforms(raw) {
+        if (!raw) return ['Plex'];
+        const lower = String(raw).toLowerCase();
+        const result = [];
+        if (lower.includes('plex')) result.push('Plex');
+        if (lower.includes('google') || lower.includes('gtv')) result.push('Google TV');
+        if (lower.includes('youtube') || lower.includes('yt')) result.push('YouTube');
+        if (result.length === 0) {
+          const fallback = String(raw).split(/[,;/|]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+          return fallback.length ? fallback : ['Plex'];
+        }
+        return result;
+      }
+
+      function normaliseType(raw) {
+        const upper = String(raw || '').trim().toUpperCase();
+        if (upper.includes('TV') || upper.includes('SERIES') || upper.includes('SHOW')) return 'TV';
+        return 'MOVIE';
+      }
+
+      function parseSheetCsvText(text) {
+        const cleanText = String(text || '').replace(/^\uFEFF/, '');
+        const rows = parseCsvRows(cleanText);
+        if (!rows.length) return [];
+
+        let headerIdx = -1;
+        let titleCol = 0;
+        let platformCol = 1;
+        let typeCol = 2;
+
+        for (let i = 0; i < Math.min(rows.length, 15); i++) {
+          const r = rows[i].map(function (c) { return c.toLowerCase().trim(); });
+          if (r.length === 0 || (r[0] && r[0].startsWith('search:'))) {
+            continue;
+          }
+          const tIdx = r.findIndex(function (c) { return c === 'title' || c.includes('title') || c === 'name'; });
+          if (tIdx !== -1) {
+            headerIdx = i;
+            titleCol = tIdx;
+            const pIdx = r.findIndex(function (c) { return c.includes('stream') || c.includes('platform') || c.includes('where') || c.includes('service'); });
+            const tyIdx = r.findIndex(function (c) { return c.includes('tv or movie') || c.includes('type') || c.includes('format') || c.includes('category'); });
+            platformCol = pIdx !== -1 ? pIdx : titleCol + 1;
+            typeCol = tyIdx !== -1 ? tyIdx : titleCol + 2;
+            break;
+          }
+        }
+
+        const startRow = headerIdx !== -1 ? headerIdx + 1 : 0;
+        const items = [];
+        const baseTs = Date.now();
+
+        for (let i = startRow; i < rows.length; i++) {
+          const r = rows[i];
+          if (!r || !r.length) continue;
+          const title = (r[titleCol] || '').trim();
+          if (!title) continue;
+          if (title.toLowerCase().startsWith('search:')) continue;
+          if (headerIdx === -1 && title.toLowerCase() === 'title') continue;
+
+          const platforms = normalisePlatforms(r[platformCol] || '');
+          const type = normaliseType(r[typeCol] || '');
+
+          items.push({
+            id: 'csv-' + i + '-' + hashString(title + '|' + platforms.join(',')),
+            title: title,
+            platforms: platforms,
+            type: type,
+            addedAt: baseTs + i
+          });
+        }
+        return items;
+      }
+
+      function saveLocalCache(items, syncedAt) {
+        state.lastSyncedAt = syncedAt;
+        try {
+          localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify({
+            items: items,
+            updatedAt: syncedAt
+          }));
+        } catch (err) {
+          console.warn('Could not save catalogue to localStorage:', err);
+        }
+      }
+
+      function loadLocalCache() {
+        try {
+          const raw = localStorage.getItem(CACHE_STORAGE_KEY);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0) {
+            return parsed;
+          }
+        } catch (err) {
+          console.warn('Could not read catalogue from localStorage:', err);
+        }
+        return null;
+      }
+
+      function loadSavedSheetUrl() {
+        try {
+          const saved = localStorage.getItem(SHEET_URL_STORAGE_KEY);
+          if (saved && /^https?:\/\//i.test(saved.trim())) {
+            state.sheetUrl = saved.trim();
+          }
+        } catch (err) {
+          state.sheetUrl = DEFAULT_SHEET_CSV_URL;
+        }
+        el.sheetUrlInput.value = state.sheetUrl;
+      }
+
+      /* ------------------------------------------------------------
+       * 5. LIVE GOOGLE SHEET SYNC
+       * ------------------------------------------------------------ */
+      function getImportMode() {
+        const selected = document.querySelector('input[name="importMode"]:checked');
+        return selected ? selected.value : 'replace';
+      }
+
+      function mergeItems(incoming) {
+        const existingKeys = new Set(state.items.map(function (item) {
+          return item.title.toLowerCase() + '|' + item.type;
+        }));
+        let added = 0;
+        for (let i = 0; i < incoming.length; i++) {
+          const item = incoming[i];
+          const key = item.title.toLowerCase() + '|' + item.type;
+          if (!existingKeys.has(key)) {
+            state.items.push(item);
+            existingKeys.add(key);
+            added++;
+          }
+        }
+        return added;
+      }
+
+      async function syncFromSheetUrl(customUrl, options) {
+        const opts = options || { silent: false, mode: null };
+        const targetUrl = (customUrl || el.sheetUrlInput.value || state.sheetUrl || DEFAULT_SHEET_CSV_URL).trim();
+
+        if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
+          if (!opts.silent) {
+            showToast('Please enter a valid published Google Sheet CSV URL.', 'error');
+          }
+          return false;
+        }
+
+        state.sheetUrl = targetUrl;
+        try {
+          localStorage.setItem(SHEET_URL_STORAGE_KEY, targetUrl);
+        } catch (err) {
+          /* Ignore storage errors */
+        }
+
+        setSyncStatus('syncing', 'Syncing...');
+        el.refreshSheetBtn.disabled = true;
+        el.fetchSheetBtn.disabled = true;
+        el.fetchSheetBtn.textContent = 'Syncing...';
+        el.refreshIcon.classList.add('animate-spin');
+
+        try {
+          const sep = targetUrl.includes('?') ? '&' : '?';
+          const fetchUrl = targetUrl + sep + '_ts=' + Date.now();
+          const response = await fetch(fetchUrl, { cache: 'no-store' });
+          if (!response.ok) {
+            throw new Error('HTTP ' + response.status);
+          }
+          const csvText = await response.text();
+          const parsed = parseSheetCsvText(csvText);
+          if (!parsed.length) {
+            throw new Error('No titles found in CSV');
+          }
+
+          const syncedAt = Date.now();
+          const mode = opts.mode || getImportMode();
+          if (mode === 'merge') {
+            const addedCount = mergeItems(parsed);
+            saveLocalCache(state.items, syncedAt);
+            renderHero();
+            applyFiltersAndRender();
+            setSyncStatus('live', 'Live · ' + state.items.length.toLocaleString('en-GB') + ' titles · ' + formatSyncTimestamp(syncedAt));
+            if (!opts.silent) {
+              closeSyncModal();
+              showToast('Merged ' + addedCount.toLocaleString('en-GB') + ' new titles from Google Sheets.', 'success');
+            }
+          } else {
+            state.items = parsed;
+            state.displayLimit = PAGE_SIZE;
+            saveLocalCache(state.items, syncedAt);
+            renderHero();
+            applyFiltersAndRender();
+            setSyncStatus('live', 'Live · ' + state.items.length.toLocaleString('en-GB') + ' titles · ' + formatSyncTimestamp(syncedAt));
+            if (!opts.silent) {
+              closeSyncModal();
+              showToast('Synced ' + parsed.length.toLocaleString('en-GB') + ' titles from Google Sheets.', 'success');
+            }
+          }
+          return true;
+        } catch (err) {
+          console.warn('Google Sheet sync failed:', err);
+          const cached = loadLocalCache();
+          if (cached) {
+            setSyncStatus('cached', 'Offline/Cached · ' + state.items.length.toLocaleString('en-GB') + ' titles · ' + formatSyncTimestamp(cached.updatedAt));
+            if (!opts.silent) {
+              showToast('Live sheet unreachable; showing cached catalogue.', 'error');
+            }
+          } else {
+            setSyncStatus('offline', 'Offline · ' + state.items.length.toLocaleString('en-GB') + ' starter titles');
+            if (!opts.silent) {
+              showToast('Unable to fetch CSV URL. Check that the sheet is published to the web as CSV.', 'error');
+            }
+          }
+          return false;
+        } finally {
+          el.refreshSheetBtn.disabled = false;
+          el.fetchSheetBtn.disabled = false;
+          el.fetchSheetBtn.textContent = 'Sync URL';
+          el.refreshIcon.classList.remove('animate-spin');
+        }
+      }
+
+      /* ------------------------------------------------------------
+       * 6. RENDERING: HERO, ALPHABET BAR, GRID
+       * ------------------------------------------------------------ */
+      function buildAlphaBar() {
+        const letters = ['All', '#'];
+        for (let code = 65; code <= 90; code++) {
+          letters.push(String.fromCharCode(code));
+        }
+        el.alphaBar.innerHTML = letters.map(function (letter) {
+          const active = state.letterFilter === letter;
+          const cls = active
+            ? 'border-[#ff9900] bg-[#ff9900] text-[#0b0b0e] font-bold'
+            : 'border-white/10 bg-[#0b0b0e] text-zinc-300 hover:border-white/25 font-semibold';
+          return '<button type="button" data-letter="' + escapeHtml(letter) + '" class="alpha-btn shrink-0 rounded-lg border px-2.5 py-1.5 text-xs transition cursor-pointer ' + cls + '">' + escapeHtml(letter) + '</button>';
+        }).join('');
+      }
+
+      function renderHero() {
+        if (!state.items.length) return;
+        const item = state.items[state.heroIndex % state.items.length];
+        const pal = getPalette(item.title);
+        el.heroBackdrop.style.background = 'linear-gradient(125deg, ' + pal[0] + ' 0%, ' + pal[1] + ' 52%, ' + pal[2] + ' 100%)';
+        el.heroType.textContent = item.type;
+        el.heroTitle.textContent = item.title;
+        el.heroBadges.innerHTML = (item.platforms || []).map(function (p) {
+          return platformBadgeHtml(p, 'sm');
+        }).join('');
+        el.heroMeta.textContent = 'Available on ' + (item.platforms || []).join(', ') + ' from Carl\'s DVDs and BluRays catalogue (' + state.items.length.toLocaleString('en-GB') + ' titles loaded).';
+        el.heroDetailsBtn.onclick = function () {
+          openDetailModal(item);
+        };
+      }
+
+      function getFirstLetterBucket(title) {
+        const trimmed = String(title || '').trim();
+        if (!trimmed) return '#';
+        const first = trimmed.charAt(0).toUpperCase();
+        return /^[A-Z]$/.test(first) ? first : '#';
+      }
+
+      function applyFiltersAndRender() {
+        const q = state.search.trim().toLowerCase();
+
+        const filtered = state.items.filter(function (item) {
+          if (state.typeFilter !== 'All' && item.type !== state.typeFilter) return false;
+
+          if (state.platformFilter === 'Plex' && !item.platforms.includes('Plex')) return false;
+          if (state.platformFilter === 'Google TV' && !item.platforms.includes('Google TV')) return false;
+          if (state.platformFilter === 'YouTube' && !item.platforms.includes('YouTube')) return false;
+          if (state.platformFilter === 'Both' && !(item.platforms.includes('Plex') && item.platforms.includes('Google TV'))) return false;
+
+          if (state.letterFilter !== 'All') {
+            if (getFirstLetterBucket(item.title) !== state.letterFilter) return false;
+          }
+
+          if (q) {
+            const matchTitle = item.title.toLowerCase().includes(q);
+            const matchPlatform = item.platforms.join(' ').toLowerCase().includes(q);
+            if (!matchTitle && !matchPlatform) return false;
+          }
+
+          return true;
+        });
+
+        if (state.sortBy === 'title-asc') {
+          filtered.sort(function (a, b) {
+            return a.title.localeCompare(b.title, 'en-GB', { numeric: true, sensitivity: 'base' });
+          });
+        } else if (state.sortBy === 'title-desc') {
+          filtered.sort(function (a, b) {
+            return b.title.localeCompare(a.title, 'en-GB', { numeric: true, sensitivity: 'base' });
+          });
+        } else if (state.sortBy === 'recent') {
+          filtered.sort(function (a, b) {
+            return (b.addedAt || 0) - (a.addedAt || 0);
+          });
+        }
+
+        state.filtered = filtered;
+        const visible = filtered.slice(0, state.displayLimit);
+
+        el.resultsCount.textContent = 'Showing ' + visible.length.toLocaleString('en-GB') + ' of ' + filtered.length.toLocaleString('en-GB') + ' matching (' + state.items.length.toLocaleString('en-GB') + ' total)';
+        el.mobileCountBadge.textContent = state.items.length.toLocaleString('en-GB') + ' titles';
+
+        if (!filtered.length) {
+          el.grid.innerHTML = '';
+          el.emptyState.classList.remove('hidden');
+          el.loadMoreWrap.classList.add('hidden');
+          el.loadMoreWrap.classList.remove('flex');
+          return;
+        }
+
+        el.emptyState.classList.add('hidden');
+        el.grid.innerHTML = visible.map(function (item) {
+          return (
+            '<button type="button" data-id="' + escapeHtml(item.id) + '" class="poster-card group relative overflow-hidden rounded-xl border border-white/10 bg-[#141419] text-left focus:outline-none focus:ring-2 focus:ring-[#ff9900] cursor-pointer">' +
+              buildPosterHtml(item, false) +
+            '</button>'
+          );
+        }).join('');
+
+        if (filtered.length > visible.length) {
+          el.loadMoreWrap.classList.remove('hidden');
+          el.loadMoreWrap.classList.add('flex');
+          el.loadMoreInfo.textContent = 'Showing ' + visible.length.toLocaleString('en-GB') + ' of ' + filtered.length.toLocaleString('en-GB') + ' titles';
+        } else {
+          el.loadMoreWrap.classList.add('hidden');
+          el.loadMoreWrap.classList.remove('flex');
+        }
+      }
+
+      function updatePlatformChipStyles() {
+        el.platformChips.forEach(function (chip) {
+          const active = chip.dataset.platform === state.platformFilter;
+          if (active) {
+            chip.className = 'platform-chip rounded-full border border-[#ff9900] bg-[#ff9900] px-3 py-1.5 text-xs font-bold text-[#0b0b0e] transition cursor-pointer';
+          } else {
+            chip.className = 'platform-chip rounded-full border border-white/15 bg-[#0b0b0e] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-white/30 cursor-pointer';
+          }
+        });
+      }
+
+      function clearAllFilters() {
+        state.search = '';
+        state.typeFilter = 'All';
+        state.platformFilter = 'All';
+        state.letterFilter = 'All';
+        state.sortBy = 'title-asc';
+        state.displayLimit = PAGE_SIZE;
+        el.searchInput.value = '';
+        el.typeFilter.value = 'All';
+        el.sortFilter.value = 'title-asc';
+        updatePlatformChipStyles();
+        buildAlphaBar();
+        applyFiltersAndRender();
+      }
+
+      /* ------------------------------------------------------------
+       * 7. MODALS
+       * ------------------------------------------------------------ */
+      function openDetailModal(item) {
+        state.activeItem = item;
+        const pal = getPalette(item.title);
+        el.detailBanner.style.background = 'linear-gradient(135deg, ' + pal[0] + ' 0%, ' + pal[1] + ' 60%, ' + pal[2] + ' 100%)';
+        el.detailPosterWrap.innerHTML = buildPosterHtml(item, true);
+        el.detailType.textContent = item.type;
+        el.detailTitle.textContent = item.title;
+        el.detailPlatforms.innerHTML = (item.platforms || []).map(function (p) {
+          return platformBadgeHtml(p, 'lg');
+        }).join('');
+        el.detailModal.classList.remove('hidden');
+        el.detailModal.classList.add('flex');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function closeDetailModal() {
+        el.detailModal.classList.add('hidden');
+        el.detailModal.classList.remove('flex');
+        document.body.style.overflow = '';
+      }
+
+      function openFormModal(item) {
+        el.platformError.classList.add('hidden');
+        if (item) {
+          el.formModalTitle.textContent = 'Edit Title';
+          el.fieldId.value = item.id;
+          el.fieldTitle.value = item.title;
+          el.fieldType.value = item.type;
+          el.fieldPlex.checked = item.platforms.includes('Plex');
+          el.fieldGoogleTV.checked = item.platforms.includes('Google TV');
+          el.fieldYouTube.checked = item.platforms.includes('YouTube');
+        } else {
+          el.formModalTitle.textContent = 'Add Title';
+          el.fieldId.value = '';
+          el.fieldTitle.value = '';
+          el.fieldType.value = 'MOVIE';
+          el.fieldPlex.checked = true;
+          el.fieldGoogleTV.checked = false;
+          el.fieldYouTube.checked = false;
+        }
+        el.formModal.classList.remove('hidden');
+        el.formModal.classList.add('flex');
+        document.body.style.overflow = 'hidden';
+        window.setTimeout(function () { el.fieldTitle.focus(); }, 60);
+      }
+
+      function closeFormModal() {
+        el.formModal.classList.add('hidden');
+        el.formModal.classList.remove('flex');
+        document.body.style.overflow = '';
+      }
+
+      function openConfirmDelete(item) {
+        state.pendingDeleteId = item.id;
+        el.confirmMessage.textContent = 'Are you sure you want to remove "' + item.title + '" from your local catalogue?';
+        el.confirmModal.classList.remove('hidden');
+        el.confirmModal.classList.add('flex');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function closeConfirmDelete() {
+        state.pendingDeleteId = null;
+        el.confirmModal.classList.add('hidden');
+        el.confirmModal.classList.remove('flex');
+        document.body.style.overflow = '';
+      }
+
+      function openSyncModal() {
+        el.sheetUrlInput.value = state.sheetUrl || DEFAULT_SHEET_CSV_URL;
+        el.syncModal.classList.remove('hidden');
+        el.syncModal.classList.add('flex');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function closeSyncModal() {
+        el.syncModal.classList.add('hidden');
+        el.syncModal.classList.remove('flex');
+        document.body.style.overflow = '';
+      }
+
+      /* ------------------------------------------------------------
+       * 8. IMPORT / EXPORT HANDLERS
+       * ------------------------------------------------------------ */
+      function downloadFile(filename, content, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      function handleCsvFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          const parsed = parseSheetCsvText(String(e.target.result || ''));
+          if (!parsed.length) {
+            showToast('No valid titles found in that CSV file.', 'error');
+            return;
+          }
+          const mode = getImportMode();
+          const now = Date.now();
+          if (mode === 'merge') {
+            const added = mergeItems(parsed);
+            saveLocalCache(state.items, now);
+            showToast('Merged ' + added.toLocaleString('en-GB') + ' new titles from CSV.', 'success');
+          } else {
+            state.items = parsed;
+            state.displayLimit = PAGE_SIZE;
+            saveLocalCache(state.items, now);
+            showToast('Imported ' + parsed.length.toLocaleString('en-GB') + ' titles from CSV.', 'success');
+          }
+          setSyncStatus('cached', 'Cached · ' + state.items.length.toLocaleString('en-GB') + ' titles · ' + formatSyncTimestamp(now));
+          renderHero();
+          applyFiltersAndRender();
+          closeSyncModal();
+        };
+        reader.readAsText(file);
+      }
+
+      function exportCsv() {
+        const header = 'Title,Stream on,TV or Movie';
+        const lines = state.items.map(function (item) {
+          const t = '"' + String(item.title).replace(/"/g, '""') + '"';
+          const p = '"' + (item.platforms || []).join(', ').replace(/"/g, '""') + '"';
+          const ty = '"' + String(item.type).replace(/"/g, '""') + '"';
+          return t + ',' + p + ',' + ty;
+        });
+        downloadFile('dundasflix_catalogue.csv', header + '\n' + lines.join('\n'), 'text/csv;charset=utf-8');
+        showToast('Exported CSV backup.', 'success');
+      }
+
+      function exportJson() {
+        downloadFile('dundasflix_catalogue.json', JSON.stringify(state.items, null, 2), 'application/json');
+        showToast('Exported JSON backup.', 'success');
+      }
+
+      function handleJsonFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          try {
+            const parsed = JSON.parse(String(e.target.result || '[]'));
+            if (!Array.isArray(parsed) || !parsed.length) {
+              throw new Error('Invalid JSON structure');
+            }
+            const cleaned = parsed.filter(function (x) { return x && x.title; }).map(function (x, idx) {
+              return {
+                id: x.id || ('json-' + idx + '-' + Date.now()),
+                title: String(x.title).trim(),
+                platforms: Array.isArray(x.platforms) && x.platforms.length ? x.platforms : normalisePlatforms(x.platforms || 'Plex'),
+                type: normaliseType(x.type),
+                addedAt: x.addedAt || Date.now() + idx
+              };
+            });
+            const mode = getImportMode();
+            const now = Date.now();
+            if (mode === 'merge') {
+              const added = mergeItems(cleaned);
+              saveLocalCache(state.items, now);
+              showToast('Merged ' + added.toLocaleString('en-GB') + ' new titles from JSON.', 'success');
+            } else {
+              state.items = cleaned;
+              state.displayLimit = PAGE_SIZE;
+              saveLocalCache(state.items, now);
+              showToast('Imported ' + cleaned.length.toLocaleString('en-GB') + ' titles from JSON.', 'success');
+            }
+            renderHero();
+            applyFiltersAndRender();
+            closeSyncModal();
+          } catch (err) {
+            showToast('Could not import JSON file. Please check the format.', 'error');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function copyShareLink() {
+        const url = window.location.href;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(function () {
+            showToast('Share link copied to clipboard.', 'success');
+          }).catch(function () {
+            fallbackCopyText(url);
+          });
+        } else {
+          fallbackCopyText(url);
+        }
+      }
+
+      function fallbackCopyText(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Share link copied to clipboard.', 'success');
+        } catch (err) {
+          showToast('Unable to copy link automatically.', 'error');
+        }
+        ta.remove();
+      }
+
+      /* ------------------------------------------------------------
+       * 9. EVENT LISTENERS
+       * ------------------------------------------------------------ */
+      el.refreshSheetBtn.addEventListener('click', function () {
+        syncFromSheetUrl(state.sheetUrl, { silent: false, mode: 'replace' });
+      });
+
+      el.syncSheetBtn.addEventListener('click', openSyncModal);
+      el.closeSyncBtn.addEventListener('click', closeSyncModal);
+      el.syncModal.addEventListener('click', function (e) {
+        if (e.target === el.syncModal) closeSyncModal();
+      });
+
+      el.fetchSheetBtn.addEventListener('click', function () {
+        syncFromSheetUrl(el.sheetUrlInput.value, { silent: false, mode: null });
+      });
+
+      el.resetSheetUrlBtn.addEventListener('click', function () {
+        state.sheetUrl = DEFAULT_SHEET_CSV_URL;
+        el.sheetUrlInput.value = DEFAULT_SHEET_CSV_URL;
+        try {
+          localStorage.setItem(SHEET_URL_STORAGE_KEY, DEFAULT_SHEET_CSV_URL);
+        } catch (err) {
+          /* Ignore storage errors */
+        }
+        showToast('Reset to your default Google Sheet CSV URL.', 'info');
+      });
+
+      el.shareBtn.addEventListener('click', copyShareLink);
+      el.addTitleBtn.addEventListener('click', function () { openFormModal(null); });
+
+      el.heroCycleBtn.addEventListener('click', function () {
+        if (!state.items.length) return;
+        state.heroIndex = (state.heroIndex + 1 + Math.floor(Math.random() * Math.min(25, state.items.length))) % state.items.length;
+        renderHero();
+      });
+
+      let searchTimer = null;
+      el.searchInput.addEventListener('input', function () {
+        window.clearTimeout(searchTimer);
+        searchTimer = window.setTimeout(function () {
+          state.search = el.searchInput.value;
+          state.displayLimit = PAGE_SIZE;
+          applyFiltersAndRender();
+        }, 120);
+      });
+
+      el.typeFilter.addEventListener('change', function () {
+        state.typeFilter = el.typeFilter.value;
+        state.displayLimit = PAGE_SIZE;
+        applyFiltersAndRender();
+      });
+
+      el.sortFilter.addEventListener('change', function () {
+        state.sortBy = el.sortFilter.value;
+        applyFiltersAndRender();
+      });
+
+      el.platformChips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          state.platformFilter = chip.dataset.platform;
+          state.displayLimit = PAGE_SIZE;
+          updatePlatformChipStyles();
+          applyFiltersAndRender();
+        });
+      });
+
+      el.alphaBar.addEventListener('click', function (e) {
+        const btn = e.target.closest('.alpha-btn');
+        if (!btn) return;
+        state.letterFilter = btn.dataset.letter;
+        state.displayLimit = PAGE_SIZE;
+        buildAlphaBar();
+        applyFiltersAndRender();
+      });
+
+      el.clearFiltersQuick.addEventListener('click', clearAllFilters);
+      el.clearFiltersEmpty.addEventListener('click', clearAllFilters);
+
+      el.loadMoreBtn.addEventListener('click', function () {
+        state.displayLimit += PAGE_SIZE;
+        applyFiltersAndRender();
+      });
+
+      el.grid.addEventListener('click', function (e) {
+        const card = e.target.closest('[data-id]');
+        if (!card) return;
+        const found = state.items.find(function (item) { return item.id === card.dataset.id; });
+        if (found) openDetailModal(found);
+      });
+
+      el.closeDetailBtn.addEventListener('click', closeDetailModal);
+      el.detailModal.addEventListener('click', function (e) {
+        if (e.target === el.detailModal) closeDetailModal();
+      });
+
+      el.editTitleBtn.addEventListener('click', function () {
+        if (!state.activeItem) return;
+        const item = state.activeItem;
+        closeDetailModal();
+        openFormModal(item);
+      });
+
+      el.deleteTitleBtn.addEventListener('click', function () {
+        if (!state.activeItem) return;
+        const item = state.activeItem;
+        closeDetailModal();
+        openConfirmDelete(item);
+      });
+
+      el.closeFormBtn.addEventListener('click', closeFormModal);
+      el.cancelFormBtn.addEventListener('click', closeFormModal);
+      el.formModal.addEventListener('click', function (e) {
+        if (e.target === el.formModal) closeFormModal();
+      });
+
+      el.titleForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const title = el.fieldTitle.value.trim();
+        const type = el.fieldType.value;
+        const platforms = [];
+        if (el.fieldPlex.checked) platforms.push('Plex');
+        if (el.fieldGoogleTV.checked) platforms.push('Google TV');
+        if (el.fieldYouTube.checked) platforms.push('YouTube');
+
+        if (!title) return;
+        if (!platforms.length) {
+          el.platformError.classList.remove('hidden');
+          return;
+        }
+        el.platformError.classList.add('hidden');
+
+        const editId = el.fieldId.value;
+        const now = Date.now();
+        if (editId) {
+          const idx = state.items.findIndex(function (item) { return item.id === editId; });
+          if (idx !== -1) {
+            state.items[idx] = {
+              id: editId,
+              title: title,
+              type: type,
+              platforms: platforms,
+              addedAt: state.items[idx].addedAt || now
+            };
+          }
+          showToast('Updated "' + title + '".', 'success');
+        } else {
+          state.items.unshift({
+            id: 'local-' + now,
+            title: title,
+            type: type,
+            platforms: platforms,
+            addedAt: now
+          });
+          showToast('Added "' + title + '" to your local catalogue.', 'success');
+        }
+
+        saveLocalCache(state.items, now);
+        renderHero();
+        applyFiltersAndRender();
+        closeFormModal();
+      });
+
+      el.cancelDeleteBtn.addEventListener('click', closeConfirmDelete);
+      el.confirmModal.addEventListener('click', function (e) {
+        if (e.target === el.confirmModal) closeConfirmDelete();
+      });
+
+      el.confirmDeleteBtn.addEventListener('click', function () {
+        if (!state.pendingDeleteId) return;
+        state.items = state.items.filter(function (item) { return item.id !== state.pendingDeleteId; });
+        saveLocalCache(state.items, Date.now());
+        renderHero();
+        applyFiltersAndRender();
+        closeConfirmDelete();
+        showToast('Title removed from local catalogue.', 'info');
+      });
+
+      el.importCsvInput.addEventListener('change', function (e) {
+        handleCsvFile(e.target.files[0]);
+        e.target.value = '';
+      });
+
+      el.csvDropZone.addEventListener('dragover', function (e) {
+        e.preventDefault();
+        el.csvDropZone.classList.add('border-[#ff9900]');
+      });
+
+      el.csvDropZone.addEventListener('dragleave', function () {
+        el.csvDropZone.classList.remove('border-[#ff9900]');
+      });
+
+      el.csvDropZone.addEventListener('drop', function (e) {
+        e.preventDefault();
+        el.csvDropZone.classList.remove('border-[#ff9900]');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleCsvFile(e.dataTransfer.files[0]);
+        }
+      });
+
+      el.exportCsvBtn.addEventListener('click', exportCsv);
+      el.exportJsonBtn.addEventListener('click', exportJson);
+      el.importJsonInput.addEventListener('change', function (e) {
+        handleJsonFile(e.target.files[0]);
+        e.target.value = '';
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          closeDetailModal();
+          closeFormModal();
+          closeConfirmDelete();
+          closeSyncModal();
+        }
+      });
+
+      /* ------------------------------------------------------------
+       * 10. INITIALISE & BOOT
+       * ------------------------------------------------------------ */
+      loadSavedSheetUrl();
+      buildAlphaBar();
+
+      const cached = loadLocalCache();
+      if (cached) {
+        state.items = cached.items;
+        state.lastSyncedAt = cached.updatedAt;
+        setSyncStatus('cached', 'Cached · ' + state.items.length.toLocaleString('en-GB') + ' titles · ' + formatSyncTimestamp(cached.updatedAt));
+      } else {
+        setSyncStatus('syncing', 'Syncing...');
+      }
+
+      renderHero();
+      applyFiltersAndRender();
+      syncFromSheetUrl(state.sheetUrl, { silent: true, mode: 'replace' });
+    })();
+  </script>
+</body>
+</html>
