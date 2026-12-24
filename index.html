@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="en-GB" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dundasflix — Media Catalogue</title>
+  <meta name="description" content="Searchable, Netflix-style media storefront across Plex, Google TV, and YouTube." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Poppins', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif']
+          },
+          colors: {
+            brand: {
+              DEFAULT: '#ff9900',
+              hover: '#e68a00',
+              soft: 'rgba(255, 153, 0, 0.14)'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root { color-scheme: dark; }
+    html, body {
+      background-color: #0f0f11;
+      color: #f4f4f5;
+      font-family: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f0f11; }
+    ::-webkit-scrollbar-thumb { background: #2e2e36; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #444450; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .hero-vignette {
+      background:
+        linear-gradient(180deg, rgba(15, 15, 17, 0.52) 0%, rgba(15, 15, 17, 0.25) 35%, rgba(15, 15, 17, 0.94) 84%, #0f0f11 100%),
+        linear-gradient(90deg, rgba(15, 15, 17, 0.96) 0%, rgba(15, 15, 17, 0.68) 48%, rgba(15, 15, 17, 0.22) 100%);
+    }
+    .poster-card {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    @media (hover: hover) {
+      .poster-card:hover {
+        transform: translateY(-4px) scale(1.015);
+        box-shadow: 0 18px 34px -10px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 153, 0, 0.55);
+      }
+    }
+    .poster-pattern {
+      background-image:
+        radial-gradient(circle at 18% 20%, rgba(255, 255, 255, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 82% 80%, rgba(0, 0, 0, 0.35) 0%, transparent 55%);
+    }
+    .poster-grid-lines {
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 22px 22px;
+    }
+    .card-scrim {
+      background: linear-gradient(180deg, rgba(15, 15, 17, 0.65) 0%, rgba(15, 15, 17, 0.12) 45%, rgba(15, 15, 17, 0.92) 100%);
+    }
+    .modal-fade { animation: fadeIn 0.18s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-enter { animation: toastSlide 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0f0f11] text-zinc-100 antialiased selection:bg-[#ff9900]/30 selection:text-white">
+  <header id="mainNav" class="sticky top-0 z-40 w-full border-b border-white/10 bg-[#0f0f11]/92 backdrop-blur-md">
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6 lg:px-8">
+      <div class="flex min-w-0 items-center gap-3">
+        <a href="#top" class="flex shrink-0 items-center gap-2.5 focus:outline-none">
+          <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-[#ff9900] to-[#d97706] shadow-lg shadow-[#ff9900]/20">
+            <span class="text-lg font-black tracking-tighter text-[#0f0f11]">D</span>
+          </div>
+          <span class="text-lg font-black tracking-tight text-white sm:text-xl">
+            DUNDAS<span class="text-[#ff9900]">FLIX</span>
+          </span>
+        </a>
+        <span id="syncIndicator" class="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-zinc-300 md:inline-flex">
+          <span id="syncDot" class="h-2 w-2 rounded-full bg-amber-400"></span>
+          <span id="syncText">Initialising</span>
+        </span>
+      </div>
+      <div class="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+        <button id="refreshSheetBtn" type="button" title="Sync Now" class="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#18181b] px-2.5 py-2 text-xs font-semibold text-zinc-100 transition hover:bg-[#222227] active:scale-95 sm:px-3 sm:text-sm cursor-pointer">
+          <svg id="refreshIcon" class="h-4 w-4 text-[#ff9900]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span class="hidden sm:inline">Sync Now</span>
+        </button>
+        <button id="syncSheetBtn" type="button" title="Import / Sync Sheet" class="inline-flex items-center gap-1.5 rounded-lg border border-[#ff9900]/40 bg-[#18181b] px-2.5 py-2 text-xs font-semibold text-[#ff9900] transition hover:bg-[#ff9900]/10 active:scale-95 sm:px-3 sm:text-sm cursor-pointer">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span class="hidden lg:inline">Import / Sync Sheet</span>
+        </button>
+        <button id="shareBtn" type="button" title="Copy Share Link" class="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#18181b] px-2.5 py-2 text-xs font-semibold text-zinc-200 transition hover:bg-[#222227] active:scale-95 sm:px-3 sm:text-sm cursor-pointer">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+          </svg>
+          <span class="hidden xl:inline">Copy Share Link</span>
+        </button>
+        <button id="addTitleBtn" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-[#ff9900] px-3 py-2 text-xs font-bold text-[#0f0f11] shadow-lg shadow-[#ff9900]/20 transition hover:bg-[#e68a00] active:scale-95 sm:px-3.5 sm:text-sm cursor-pointer">
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>Add Title</span>
+        </button>
+      </div>
+    </div>
+    <div class="flex items-center justify-between border-t border-white/5 bg-[#121215] px-4 py-1.5 text-[11px] text-zinc-400 md:hidden">
+      <span class="inline-flex items-center gap-1.5">
+        <span id="syncDotMobile" class="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
+        <span id="syncTextMobile">Initialising</span>
+      </span>
+      <span id="mobileCountBadge" class="font-medium text-zinc-300"></span>
+    </div>
+  </header>
+
+  <main id="top" class="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
+    <section class="relative mt-4 overflow-hidden rounded-2xl border border-white/10 bg-[#18181b] shadow-2xl sm:mt-6">
+      <div id="heroBackdrop" class="relative min-h-[270px] w-full transition-all duration-500 sm:min-h-[340px]">
+        <img id="heroPosterImg" alt="" class="pointer-events-none absolute inset-0 hidden h-full w-full object-cover opacity-35" />
+        <div class="hero-vignette absolute inset-0"></div>
+        <div class="relative z-10 flex h-full min-h-[270px] flex-col justify-end p-5 sm:min-h-[340px] sm:p-8 lg:p-10">
+          <div class="mb-3 flex flex-wrap items-center gap-2">
+            <span class="rounded-md border border-[#ff9900]/40 bg-[#ff9900]/15 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#ff9900]">Featured Title</span>
+            <span id="heroType" class="rounded-md border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-zinc-100">MOVIE</span>
+          </div>
+          <div id="heroBadges" class="mb-3 flex flex-wrap items-center gap-1.5"></div>
+          <h1 id="heroTitle" class="max-w-3xl text-3xl font-black tracking-tight text-white sm:text-4xl lg:text-5xl">2001: A Space Odyssey</h1>
+          <p id="heroMeta" class="mt-2.5 max-w-2xl text-sm leading-relaxed text-zinc-300 sm:text-base">Available across your personal media collection.</p>
+          <div class="mt-5 flex flex-wrap items-center gap-3">
+            <button id="heroDetailsBtn" type="button" class="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-bold text-[#0f0f11] shadow-lg transition hover:bg-zinc-200 active:scale-95 cursor-pointer">
+              <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>View Details</span>
+            </button>
+            <button id="heroCycleBtn" type="button" class="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/20 active:scale-95 cursor-pointer">
+              <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span>Next Feature</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="mt-6 rounded-2xl border border-white/10 bg-[#18181b] p-4 shadow-xl sm:p-5">
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-12">
+        <div class="relative md:col-span-6">
+          <svg class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 105.1 5.1a7.5 7.5 0 0011.55 11.55z" />
+          </svg>
+          <input id="searchInput" type="search" placeholder="Search by title or platform..." class="w-full rounded-xl border border-white/10 bg-[#0f0f11] py-2.5 pl-10 pr-4 text-sm text-white placeholder-zinc-500 transition focus:border-[#ff9900] focus:outline-none focus:ring-2 focus:ring-[#ff9900]/20" />
+        </div>
+        <div class="md:col-span-3">
+          <select id="typeFilter" aria-label="Filter by type" class="w-full rounded-xl border border-white/10 bg-[#0f0f11] px-3.5 py-2.5 text-sm font-medium text-zinc-100 transition focus:border-[#ff9900] focus:outline-none focus:ring-2 focus:ring-[#ff9900]/20 cursor-pointer">
+            <option value="All">All Types</option>
+            <option value="MOVIE">MOVIE</option>
+            <option value="TV">TV</option>
+          </select>
+        </div>
+        <div class="md:col-span-3">
+          <select id="sortFilter" aria-label="Sort titles" class="w-full rounded-xl border border-white/10 bg-[#0f0f11] px-3.5 py-2.5 text-sm font-medium text-zinc-100 transition focus:border-[#ff9900] focus:outline-none focus:ring-2 focus:ring-[#ff9900]/20 cursor-pointer">
+            <option value="title-asc">Title (A–Z)</option>
+            <option value="title-desc">Title (Z–A)</option>
+            <option value="recent">Recently Added</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="mt-4 flex flex-col gap-3 border-t border-white/10 pt-4 lg:flex-row lg:items-center lg:justify-between">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="mr-1 text-[11px] font-bold uppercase tracking-wider text-zinc-400">Stream on:</span>
+          <button type="button" data-platform="All" class="platform-chip rounded-full border border-[#ff9900] bg-[#ff9900] px-3 py-1.5 text-xs font-bold text-[#0f0f11] transition cursor-pointer">All</button>
+          <button type="button" data-platform="Plex" class="platform-chip rounded-full border border-white/15 bg-[#0f0f11] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-white/30 cursor-pointer">Plex</button>
+          <button type="button" data-platform="Google TV" class="platform-chip rounded-full border border-white/15 bg-[#0f0f11] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-white/30 cursor-pointer">Google TV</button>
+          <button type="button" data-platform="Both" class="platform-chip rounded-full border border-white/15 bg-[#0f0f11] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-white/30 cursor-pointer">Both Plex &amp; Google TV</button>
+          <button type="button" data-platform="YouTube" class="platform-chip rounded-full border border-white/15 bg-[#0f0f11] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-white/30 cursor-pointer">YouTube</button>
+        </div>
+        <div class="flex items-center justify-between gap-4 sm:justify-start">
+          <p id="resultsCount" class="text-xs font-medium text-zinc-400">Showing 0 of 0 titles</p>
+          <button id="clearFiltersQuick" type="button" class="text-xs font-semibold text-[#ff9900] hover:underline cursor-pointer">Clear Filters</button>
+        </div>
+      </div>
+      <div id="alphaBar" class="no-scrollbar mt-4 flex items-center gap-1.5 overflow-x-auto pb-1"></div>
+    </section>
+
+    <section class="mt-6">
+      <div id="catalogueGrid" class="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"></div>
+      <div id="emptyState" class="hidden rounded-2xl border border-white/10 bg-[#18181b] px-6 py-16 text-center">
+        <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-white/5 text-zinc-400">
+          <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 105.1 5.1a7.5 7.5 0 0011.55 11.55z" />
+          </svg>
+        </div>
+        <h2 class="text-lg font-bold text-white">No matching titles found</h2>
+        <p class="mt-1 text-sm text-zinc-400">Try adjusting your search term, platform filter, or alphabetical selection.</p>
+        <button id="clearFiltersEmpty" type="button" class="mt-5 rounded-lg bg-[#ff9900] px-4 py-2 text-sm font-bold text-[#0f0f11] transition hover:bg-[#e68a00] cursor-pointer">Clear Filters</button>
+      </div>
+      <div id="loadMoreWrap" class="mt-8 hidden flex-col items-center gap-2.5 text-center">
+        <p id="loadMoreInfo" class="text-xs text-zinc-400"></p>
+        <button id="loadMoreBtn" type="button" class="inline-flex items-center gap-2 rounded-xl border border-[#ff9900]/50 bg-[#18181b] px-6 py-3 text-sm font-bold text-[#ff9900] shadow-lg transition hover:bg-[#ff9900] hover:text-[#0f0f11] active:scale-95 cursor-pointer">Load More</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-white/10 bg-[#0f0f11] py-8 text-center text-xs text-zinc-500">
+    <p>Dundasflix — Personal Media Catalogue.</p>
+    <p class="mt-1">Live catalogue synced from Google Sheets with local caching and TMDb, TVMaze, and iTunes poster artwork.</p>
+  </footer>
+
+  <div id="detailModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+    <div class="modal-fade relative w-full max-w-2xl overflow-hidden rounded-2xl border border-white/15 bg-[#18181b] shadow-2xl">
+      <button id="closeDetailBtn" type="button" aria-label="Close details" class="absolute right-3 top-3 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/60 text-zinc-200 transition hover:bg-black hover:text-white cursor-pointer">
+        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+      <div id="detailBanner" class="h-32 w-full sm:h-40"></div>
+      <div class="relative -mt-16 px-5 pb-6 sm:px-7">
+        <div class="flex flex-col gap-5 sm:flex-row sm:items-end">
+          <div id="detailPosterWrap" class="w-28 shrink-0 overflow-hidden rounded-xl border-2 border-white/20 shadow-2xl sm:w-36"></div>
+          <div class="min-w-0 flex-1 pb-1">
+            <span id="detailType" class="inline-block rounded-md border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-zinc-200">MOVIE</span>
+            <h2 id="detailTitle" class="mt-2 text-2xl font-black leading-tight text-white sm:text-3xl"></h2>
+          </div>
+        </div>
+        <div class="mt-6 border-t border-white/10 pt-5">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Available to stream on</p>
+          <div id="detailPlatforms" class="mt-2.5 flex flex-wrap gap-2"></div>
+        </div>
+        <div class="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t border-white/10 pt-5">
+          <button id="editTitleBtn" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#222227] px-4 py-2 text-sm font-semibold text-zinc-100 transition hover:bg-white/10 cursor-pointer">Edit Title</button>
+          <button id="deleteTitleBtn" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2 text-sm font-semibold text-red-400 transition hover:bg-red-500/20 cursor-pointer">Delete</button>
+          <button id="closeDetailFooterBtn" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 cursor-pointer">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="formModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+    <div class="modal-fade relative w-full max-w-lg rounded-2xl border border-white/15 bg-[#18181b] p-6 shadow-2xl">
+      <div class="mb-5 flex items-center justify-between">
+        <h2 id="formModalTitle" class="text-xl font-black text-white">Add Title</h2>
+        <button id="closeFormBtn" type="button" aria-label="Close form" class="flex h-8 w-8 items-center justify-center rounded-full bg-white/5 text-zinc-300 transition hover:bg-white/10 hover:text-white cursor-pointer">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="titleForm" class="space-y-4">
+        <input type="hidden" id="fieldId" />
+        <div>
+          <label for="fieldTitle" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-300">Title</label>
+          <input id="fieldTitle" type="text" required placeholder="e.g. Inception or Doctor Who" class="w-full rounded-xl border border-white/10 bg-[#0f0f11] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#ff9900] focus:outline-none focus:ring-2 focus:ring-[#ff9900]/20" />
+        </div>
+        <div>
+          <label for="fieldType" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-300">Type</label>
+          <select id="fieldType" class="w-full rounded-xl border border-white/10 bg-[#0f0f11] px-3.5 py-2.5 text-sm font-medium text-white focus:border-[#ff9900] focus:outline-none focus:ring-2 focus:ring-[#ff9900]/20 cursor-pointer">
+            <option value="MOVIE">MOVIE</option>
+            <option value="TV">TV</option>
+          </select>
+        </div>
+        <div>
+          <span class="mb-2 block text-xs font-bold uppercase tracking-wider text-zinc-300">Streaming Platforms</span>
+          <div class="grid grid-cols-3 gap-2.5">
+            <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-[#0f0f11] px-3 py-2.5 text-xs font-semibold text-zinc-200 transition hover:border-white/25">
+              <input id="fieldPlex" type="checkbox" class="h-4 w-4 rounded accent-[#ff9900]" /><span>Plex</span>
+            </label>
+            <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-[#0f0f11] px-3 py-2.5 text-xs font-semibold text-zinc-200 transition hover:border-white/25">
+              <input id="fieldGoogleTV" type="checkbox" class="h-4 w-4 rounded accent-[#ff9900]" /><span>Google TV</span>
+            </label>
+            <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-white/10 bg-[#0f0f11] px-3 py-2.5 text-xs font-semibold text-zinc-200 transition hover:border-white/25">
+              <input id="fieldYouTube" type="checkbox" class="h-4 w-4 rounded accent-[#ff9900]" /><span>YouTube</span>
+            </label>
+          </div>
+          <p id="platformError" class="mt-1.5 hidden text-xs font-medium text-red-400">Select at least one streaming platform.</p>
+        </div>
+        <div>
+          <label for="fieldPosterUrl" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-300">Poster URL Override (Optional)</label>
+          <input id="fieldPosterUrl" type="url" placeholder="https://..." class="w-full rounded-xl border border-white/10 bg-[#0f0f11] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#ff9900] focus:outline-none focus:ring-2 focus:ring-[#ff9900]/20" />
+        </div>
+        <div class="flex items-center justify-end gap-2.5 border-t border-white/10 pt-4">
+          <button id="cancelFormBtn" type="button" class="rounded-lg border border-white/15 bg-[#222227] px-4 py-2 text-sm font-semibold text-zinc-200 transition hover:bg-white/10 cursor-pointer">Cancel</button>
+          <button type="submit" class="rounded-lg bg-[#ff9900] px-5 py-2 text-sm font-bold text-[#0f0f11] transition hover:bg-[#e68a00] cursor-pointer">Save Title</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+    <div class="modal-fade w-full max-w-md rounded-2xl border border-white/15 bg-[#18181b] p-6 shadow-2xl">
+      <h2 class="text-lg font-black text-white">Delete Title</h2>
+      <p id="confirmMessage" class="mt-2 text-sm text-zinc-300"></p>
+      <div class="mt-6 flex items-center justify-end gap-2.5">
+        <button id="cancelDeleteBtn" type="button" class="rounded-lg border border-white/15 bg-[#222227] px-4 py-2 text-sm font-semibold text-zinc-200 transition hover:bg-white/10 cursor-pointer">Cancel</button>
+        <button id="confirmDeleteBtn" type="button" class="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-red-500 cursor-pointer">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="syncModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+    <div class="modal-fade relative max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-white/15 bg-[#18181b] p-6 shadow-2xl">
+      <div class="mb-5 flex items-center justify-between">
+        <h2 class="text-xl font-black text-white">Import / Sync Sheet &amp; Artwork</h2>
+        <button id="closeSyncBtn" type="button" aria-label="Close sync modal" class="flex h-8 w-8 items-center justify-center rounded-full bg-white/5 text-zinc-300 transition hover:bg-white/10 hover:text-white cursor-pointer">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="mb-5">
+        <label for="sheetUrlInput" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-300">Google Sheet CSV URL</label>
+        <input id="sheetUrlInput" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" class="w-full rounded-xl border border-white/10 bg-[#0f0f11] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:border-[#ff9900] focus:outline-none focus:ring-2 focus:ring-[#ff9900]/20" />
+        <div class="mt-2.5 flex flex-wrap items-center gap-2">
+          <button id="fetchSheetBtn" type="button" class="rounded-lg bg-[#ff9900] px-4 py-2 text-sm font-bold text-[#0f0f11] transition hover:bg-[#e68a00] cursor-pointer">Fetch / Sync</button>
+          <button id="resetSheetUrlBtn" type="button" class="rounded-lg border border-white/15 bg-transparent px-3.5 py-2 text-xs font-semibold text-zinc-300 transition hover:bg-white/5 cursor-pointer">Reset to Default URL</button>
+        </div>
+      </div>
+      <div id="csvDropZone" class="mb-5 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-white/15 bg-[#0f0f11] px-4 py-6 text-center transition hover:border-[#ff9900]/60">
+        <svg class="mb-2 h-7 w-7 text-[#ff9900]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+        </svg>
+        <p class="text-sm font-semibold text-white">Drop a local .csv file here</p>
+        <p class="mt-1 text-xs text-zinc-400">Automatically skips Search or empty header rows.</p>
+        <label class="mt-3 cursor-pointer rounded-lg border border-white/15 bg-[#222227] px-3.5 py-1.5 text-xs font-semibold text-zinc-200 transition hover:bg-white/10">
+          Choose CSV File <input id="importCsvInput" type="file" accept=".csv,text/csv" class="hidden" />
+        </label>
+      </div>
+      <div class="mb-5 rounded-xl border border-white/10 bg-[#0f0f11] p-4">
+        <label for="tmdbKeyInput" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-300">Optional TMDb API Key</label>
+        <div class="flex flex-col gap-2 sm:flex-row">
+          <input id="tmdbKeyInput" type="password" placeholder="Enter TMDb v3 API key for film &amp; TV posters" class="flex-1 rounded-lg border border-white/10 bg-[#18181b] px-3 py-2 text-sm text-white placeholder-zinc-500 focus:border-[#ff9900] focus:outline-none" />
+          <button id="saveTmdbKeyBtn" type="button" class="rounded-lg border border-[#ff9900]/40 bg-[#ff9900]/15 px-4 py-2 text-sm font-semibold text-[#ff9900] transition hover:bg-[#ff9900]/25 cursor-pointer">Save</button>
+        </div>
+        <p class="mt-1.5 text-[11px] text-zinc-400">TVMaze (for TV shows) and iTunes Search via JSONP (for films) run automatically without an API key.</p>
+        <p id="posterLookupStatus" class="mt-1.5 text-[11px] font-medium text-zinc-300">Posters: 0 loaded, 0 failed</p>
+        <div class="mt-3.5 flex flex-wrap gap-2 border-t border-white/10 pt-3.5">
+          <button id="exportPostersBtn" type="button" class="rounded-lg border border-white/15 bg-[#222227] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:bg-white/10 cursor-pointer">Export Poster Cache (posters.json)</button>
+          <label class="cursor-pointer rounded-lg border border-white/15 bg-[#222227] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:bg-white/10">
+            Import Poster Cache <input id="importPostersInput" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+          <button id="clearPostersBtn" type="button" class="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-300 transition hover:bg-red-500/20 cursor-pointer">Clear Poster Cache</button>
+        </div>
+      </div>
+      <div class="border-t border-white/10 pt-4">
+        <p class="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">Library Backup</p>
+        <div class="flex flex-wrap gap-2">
+          <button id="exportJsonBtn" type="button" class="rounded-lg border border-white/15 bg-[#222227] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:bg-white/10 cursor-pointer">Export JSON Library</button>
+          <button id="exportCsvBtn" type="button" class="rounded-lg border border-white/15 bg-[#222227] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:bg-white/10 cursor-pointer">Export CSV Library</button>
+          <label class="cursor-pointer rounded-lg border border-white/15 bg-[#222227] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:bg-white/10">
+            Import JSON Library <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="pointer-events-none fixed bottom-4 left-4 right-4 z-[60] flex flex-col items-end gap-2 sm:left-auto sm:w-96"></div>
+
+  <script>
+    (function () {
+      'use strict';
+      const DEFAULT_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSli7C5XIGvQTlhtSb2WvMEf5_U9S-PNskUxGwIGVOV4oJ6_s92o0gj9alDvYVqPdGjSvXQd0-XK__u/pub?gid=609663527&single=true&output=csv";
+      const CACHE_STORAGE_KEY = "dundasflix_catalogue_cache_v2";
+      const SHEET_URL_STORAGE_KEY = "dundasflix_sheet_csv_url_v2";
+      const TMDB_KEY_STORAGE_KEY = "dundasflix_tmdb_key_v1";
+      const POSTER_CACHE_KEY = "dundasflix_poster_cache_v2";
+      const OVERRIDE_CACHE_KEY = "dundasflix_poster_overrides_v1";
+      const TMDB_IMG_BASE = "https://image.tmdb.org/t/p/w500";
+      const PAGE_SIZE = 60;
+
+      const SEED_CATALOGUE = [
+        { id: 'seed-1', title: '2001: A Space Odyssey', platforms: ['Plex', 'Google TV'], type: 'MOVIE', addedAt: 1700000000001 },
+        { id: 'seed-2', title: 'Alien', platforms: ['Plex', 'Google TV'], type: 'MOVIE', addedAt: 1700000000002 },
+        { id: 'seed-3', title: 'Aliens', platforms: ['Plex', 'Google TV'], type: 'MOVIE', addedAt: 1700000000003 },
+        { id: 'seed-4', title: 'Back to the Future', platforms: ['Plex', 'Google TV'], type: 'MOVIE', addedAt: 1700000000004 },
+        { id: 'seed-5', title: 'Beetlejuice', platforms: ['Plex', 'Google TV'], type: 'MOVIE', addedAt: 1700000000005 },
+        { id: 'seed-6', title: 'Big Bang Theory, The', platforms: ['Plex'], type: 'TV', addedAt: 1700000000006 },
+        { id: 'seed-7', title: 'Black Books', platforms: ['Plex'], type: 'TV', addedAt: 1700000000007 },
+        { id: 'seed-8', title: 'Blade', platforms: ['Plex'], type: 'MOVIE', addedAt: 1700000000008 },
+        { id: 'seed-9', title: 'Blade Runner', platforms: ['Plex', 'Google TV'], type: 'MOVIE', addedAt: 1700000000009 },
+        { id: 'seed-10', title: 'Doctor Who', platforms: ['Plex', 'Google TV', 'YouTube'], type: 'TV', addedAt: 1700000000010 },
+        { id: 'seed-11', title: 'Father Ted', platforms: ['Plex'], type: 'TV', addedAt: 1700000000011 },
+        { id: 'seed-12', title: 'Goodfellas', platforms: ['Plex', 'Google TV'], type: 'MOVIE', addedAt: 1700000000012 }
+      ];
+
+      const POSTER_PALETTES = [
+        ['#1e1b4b', '#312e81', '#0f172a', '#fbbf24'],
+        ['#3b0764', '#581c87', '#0f0f11', '#e879f9'],
+        ['#064e3b', '#047857', '#0f0f11', '#34d399'],
+        ['#450a0a', '#7f1d1d', '#0f0f11', '#f87171'],
+        ['#172554', '#1d4ed8', '#090d16', '#60a5fa'],
+        ['#431407', '#9a3412', '#0c0a09', '#fb923c'],
+        ['#134e4a', '#0f766e', '#090d0c', '#2dd4bf'],
+        ['#27272a', '#3f3f46', '#0f0f11', '#ff9900'],
+        ['#312e81', '#4c1d95', '#0f0f11', '#a78bfa'],
+        ['#4c0519', '#9f1239', '#0f0f11', '#fb7185']
+      ];
+
+      const state = {
+        items: SEED_CATALOGUE.slice(),
+        filtered: [],
+        displayLimit: PAGE_SIZE,
+        platformFilter: 'All',
+        typeFilter: 'All',
+        letterFilter: 'All',
+        sortBy: 'title-asc',
+        search: '',
+        heroIndex: 0,
+        activeItem: null,
+        pendingDeleteId: null,
+        lastSyncedAt: null,
+        sheetUrl: DEFAULT_SHEET_CSV_URL,
+        tmdbApiKey: ''
+      };
+
+      const el = {
+        syncDot: document.getElementById('syncDot'), syncText: document.getElementById('syncText'),
+        syncDotMobile: document.getElementById('syncDotMobile'), syncTextMobile: document.getElementById('syncTextMobile'),
+        mobileCountBadge: document.getElementById('mobileCountBadge'), refreshSheetBtn: document.getElementById('refreshSheetBtn'),
+        refreshIcon: document.getElementById('refreshIcon'), syncSheetBtn: document.getElementById('syncSheetBtn'),
+        shareBtn: document.getElementById('shareBtn'), addTitleBtn: document.getElementById('addTitleBtn'),
+        heroBackdrop: document.getElementById('heroBackdrop'), heroPosterImg: document.getElementById('heroPosterImg'),
+        heroType: document.getElementById('heroType'), heroBadges: document.getElementById('heroBadges'),
+        heroTitle: document.getElementById('heroTitle'), heroMeta: document.getElementById('heroMeta'),
+        heroDetailsBtn: document.getElementById('heroDetailsBtn'), heroCycleBtn: document.getElementById('heroCycleBtn'),
+        searchInput: document.getElementById('searchInput'), typeFilter: document.getElementById('typeFilter'),
+        sortFilter: document.getElementById('sortFilter'), platformChips: document.querySelectorAll('.platform-chip'),
+        alphaBar: document.getElementById('alphaBar'), resultsCount: document.getElementById('resultsCount'),
+        clearFiltersQuick: document.getElementById('clearFiltersQuick'), clearFiltersEmpty: document.getElementById('clearFiltersEmpty'),
+        grid: document.getElementById('catalogueGrid'), emptyState: document.getElementById('emptyState'),
+        loadMoreWrap: document.getElementById('loadMoreWrap'), loadMoreInfo: document.getElementById('loadMoreInfo'),
+        loadMoreBtn: document.getElementById('loadMoreBtn'), detailModal: document.getElementById('detailModal'),
+        closeDetailBtn: document.getElementById('closeDetailBtn'), closeDetailFooterBtn: document.getElementById('closeDetailFooterBtn'),
+        detailBanner: document.getElementById('detailBanner'), detailPosterWrap: document.getElementById('detailPosterWrap'),
+        detailType: document.getElementById('detailType'), detailTitle: document.getElementById('detailTitle'),
+        detailPlatforms: document.getElementById('detailPlatforms'), editTitleBtn: document.getElementById('editTitleBtn'),
+        deleteTitleBtn: document.getElementById('deleteTitleBtn'), formModal: document.getElementById('formModal'),
+        formModalTitle: document.getElementById('formModalTitle'), closeFormBtn: document.getElementById('closeFormBtn'),
+        cancelFormBtn: document.getElementById('cancelFormBtn'), titleForm: document.getElementById('titleForm'),
+        fieldId: document.getElementById('fieldId'), fieldTitle: document.getElementById('fieldTitle'),
+        fieldType: document.getElementById('fieldType'), fieldPlex: document.getElementById('fieldPlex'),
+        fieldGoogleTV: document.getElementById('fieldGoogleTV'), fieldYouTube: document.getElementById('fieldYouTube'),
+        fieldPosterUrl: document.getElementById('fieldPosterUrl'), platformError: document.getElementById('platformError'),
+        confirmModal: document.getElementById('confirmModal'), confirmMessage: document.getElementById('confirmMessage'),
+        cancelDeleteBtn: document.getElementById('cancelDeleteBtn'), confirmDeleteBtn: document.getElementById('confirmDeleteBtn'),
+        syncModal: document.getElementById('syncModal'), closeSyncBtn: document.getElementById('closeSyncBtn'),
+        sheetUrlInput: document.getElementById('sheetUrlInput'), fetchSheetBtn: document.getElementById('fetchSheetBtn'),
+        resetSheetUrlBtn: document.getElementById('resetSheetUrlBtn'), csvDropZone: document.getElementById('csvDropZone'),
+        importCsvInput: document.getElementById('importCsvInput'), tmdbKeyInput: document.getElementById('tmdbKeyInput'),
+        saveTmdbKeyBtn: document.getElementById('saveTmdbKeyBtn'), posterLookupStatus: document.getElementById('posterLookupStatus'),
+        exportPostersBtn: document.getElementById('exportPostersBtn'), importPostersInput: document.getElementById('importPostersInput'),
+        clearPostersBtn: document.getElementById('clearPostersBtn'), exportJsonBtn: document.getElementById('exportJsonBtn'),
+        exportCsvBtn: document.getElementById('exportCsvBtn'), importJsonInput: document.getElementById('importJsonInput'),
+        toastContainer: document.getElementById('toastContainer')
+      };
+
+      function escapeHtml(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+      function hashString(str) {
+        let hash = 2166136261;
+        for (let i = 0; i < str.length; i++) { hash ^= str.charCodeAt(i); hash = Math.imul(hash, 16777619); }
+        return hash >>> 0;
+      }
+      function getPalette(title) { return POSTER_PALETTES[hashString(title || 'Dundasflix') % POSTER_PALETTES.length]; }
+      function loadJsonStorage(key, fallback) {
+        try { const raw = localStorage.getItem(key); return raw ? (JSON.parse(raw) ?? fallback) : fallback; } catch (e) { return fallback; }
+      }
+      function saveJsonStorage(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; }
+      }
+      function formatTime(ts) {
+        if (!ts) return '';
+        try { return new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; }
+      }
+      function setSyncStatus(mode, text) {
+        const dotMap = { live: 'bg-emerald-400', syncing: 'bg-amber-400 animate-pulse', cached: 'bg-sky-400', offline: 'bg-zinc-400' };
+        const dotClass = dotMap[mode] || 'bg-amber-400';
+        el.syncDot.className = 'h-2 w-2 rounded-full ' + dotClass;
+        el.syncText.textContent = text;
+        el.syncDotMobile.className = 'h-1.5 w-1.5 rounded-full ' + dotClass;
+        el.syncTextMobile.textContent = text;
+        el.mobileCountBadge.textContent = state.items.length.toLocaleString('en-GB') + ' titles';
+      }
+      function showToast(message, type) {
+        const tone = type === 'error' ? 'border-red-500/40 bg-[#1a1112] text-red-200' : type === 'success' ? 'border-emerald-500/40 bg-[#111916] text-emerald-200' : 'border-white/15 bg-[#222227] text-zinc-100';
+        const toast = document.createElement('div');
+        toast.className = 'toast-enter pointer-events-auto w-full rounded-xl border px-4 py-3 text-sm font-medium shadow-2xl ' + tone;
+        toast.textContent = message;
+        el.toastContainer.appendChild(toast);
+        window.setTimeout(function () { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.25s ease'; window.setTimeout(function () { toast.remove(); }, 260); }, 3200);
+      }
+      function platformBadgeHtml(platform, size) {
+        const pad = size === 'lg' ? 'px-3 py-1.5 text-xs' : 'px-2 py-0.5 text-[10px]';
+        if (platform === 'Plex') return '<span class="inline-flex items-center rounded-md border border-[#ff9900]/40 bg-[#ff9900] ' + pad + ' font-extrabold uppercase tracking-wide text-[#0f0f11]">Plex</span>';
+        if (platform === 'Google TV') return '<span class="inline-flex items-center rounded-md border border-blue-400/40 bg-blue-600 ' + pad + ' font-extrabold uppercase tracking-wide text-white">Google TV</span>';
+        if (platform === 'YouTube') return '<span class="inline-flex items-center rounded-md border border-red-400/40 bg-red-600 ' + pad + ' font-extrabold uppercase tracking-wide text-white">YouTube</span>';
+        return '<span class="inline-flex items-center rounded-md border border-white/20 bg-white/10 ' + pad + ' font-bold uppercase tracking-wide text-zinc-200">' + escapeHtml(platform) + '</span>';
+      }
+
+      const posterModule = (function () {
+        let cache = loadJsonStorage(POSTER_CACHE_KEY, {});
+        let overrides = loadJsonStorage(OVERRIDE_CACHE_KEY, {});
+        const inflight = new Map();
+        const stats = { loaded: 0, failed: 0, lastError: '' };
+        let observer = null;
+
+        function updateStatusText() {
+          if (!el.posterLookupStatus) return;
+          el.posterLookupStatus.textContent = 'Posters: ' + stats.loaded + ' loaded, ' + stats.failed + ' failed' + (stats.lastError ? ' (' + stats.lastError + ')' : '');
+        }
+        function extractYear(rawTitle) { const m = String(rawTitle || '').match(/\((\d{4})\)/); return m ? m[1] : ''; }
+        function normaliseTitle(rawTitle) {
+          let title = String(rawTitle || '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\b\d+\s*discs?\b/gi, ' ').replace(/\bcomplete\s+series\b/gi, ' ').replace(/\s+/g, ' ').trim();
+          const m = title.match(/^(.*?),\s*(The|An|A)$/i);
+          if (m) title = m[2] + ' ' + m[1];
+          return title.trim();
+        }
+        function getOverride(title) { return title ? (overrides[title] || overrides[title.toLowerCase()] || '') : ''; }
+        function setOverride(title, url) {
+          const clean = String(url || '').trim();
+          if (clean) overrides[title] = clean; else { delete overrides[title]; delete overrides[title.toLowerCase()]; }
+          saveJsonStorage(OVERRIDE_CACHE_KEY, overrides);
+        }
+        async function fetchTmdbPoster(title, mediaType, year, errors) {
+          if (!state.tmdbApiKey) return null;
+          const endpoint = mediaType === 'TV' ? 'tv' : 'movie';
+          const params = new URLSearchParams({ api_key: state.tmdbApiKey, query: title, include_adult: 'false' });
+          if (year && endpoint === 'movie') params.set('year', year);
+          const res = await fetch('https://api.themoviedb.org/3/search/' + endpoint + '?' + params.toString());
+          if (!res.ok) { errors.push('TMDb ' + res.status); return null; }
+          const data = await res.json();
+          const hit = (Array.isArray(data.results) ? data.results : []).find(function (r) { return Boolean(r && r.poster_path); });
+          return hit ? (TMDB_IMG_BASE + hit.poster_path) : null;
+        }
+        async function fetchTvMazePoster(title, errors) {
+          const res = await fetch('https://api.tvmaze.com/singlesearch/shows?q=' + encodeURIComponent(title));
+          if (!res.ok) { errors.push('TVMaze ' + res.status); return null; }
+          const data = await res.json();
+          const rawUrl = data && data.image ? (data.image.medium || data.image.original || null) : null;
+          return rawUrl ? rawUrl.replace(/^http:/i, 'https:') : null;
+        }
+        function fetchItunesPosterJsonp(title, mediaType, errors) {
+          return new Promise(function (resolve) {
+            const cbName = 'dundas_itunes_cb_' + Math.random().toString(36).slice(2, 10);
+            const script = document.createElement('script');
+            const params = new URLSearchParams({ term: title, media: mediaType === 'TV' ? 'tvShow' : 'movie', entity: mediaType === 'TV' ? 'tvSeason' : 'movie', country: 'GB', limit: '3', callback: cbName });
+            const timer = window.setTimeout(function () { cleanup(); errors.push('iTunes timeout'); resolve(null); }, 6000);
+            function cleanup() { window.clearTimeout(timer); try { delete window[cbName]; } catch (e) { window[cbName] = undefined; } if (script.parentNode) script.parentNode.removeChild(script); }
+            window[cbName] = function (data) {
+              cleanup();
+              const hit = (data && Array.isArray(data.results) ? data.results : []).find(function (r) { return Boolean(r && r.artworkUrl100); });
+              resolve(hit ? hit.artworkUrl100.replace(/100x100bb/i, '600x900bb').replace(/^http:/i, 'https:') : null);
+            };
+            script.onerror = function () { cleanup(); errors.push('iTunes script error'); resolve(null); };
+            script.src = 'https://itunes.apple.com/search?' + params.toString();
+            document.head.appendChild(script);
+          });
+        }
+        async function resolvePoster(item) {
+          const overrideUrl = getOverride(item.title);
+          if (overrideUrl) return overrideUrl;
+          const key = (item.type || 'MOVIE') + '::' + item.title;
+          if (Object.prototype.hasOwnProperty.call(cache, key) && cache[key]) return cache[key];
+          if (inflight.has(key)) return inflight.get(key);
+          const task = (async function () {
+            const cleanTitle = normaliseTitle(item.title), year = extractYear(item.title), errors = [];
+            let url = null;
+            try {
+              url = await fetchTmdbPoster(cleanTitle, item.type, year, errors);
+              if (!url && item.type === 'TV') url = await fetchTvMazePoster(cleanTitle, errors);
+              if (!url) url = await fetchItunesPosterJsonp(cleanTitle, item.type, errors);
+            } catch (e) { errors.push(e && e.message ? e.message : 'Network error'); }
+            if (url) { cache[key] = url; saveJsonStorage(POSTER_CACHE_KEY, cache); stats.loaded += 1; updateStatusText(); }
+            else { stats.failed += 1; stats.lastError = errors.join(' | ') || 'No match'; updateStatusText(); }
+            inflight.delete(key);
+            return url;
+          })();
+          inflight.set(key, task);
+          return task;
+        }
+        function applyImage(card, url, title) {
+          if (!card || !url) return;
+          const img = card.querySelector('img.poster-img');
+          if (!img) return;
+          img.onload = function () { img.classList.remove('hidden'); };
+          img.onerror = function () { img.classList.add('hidden'); };
+          img.alt = title + ' poster';
+          img.src = url;
+        }
+        function hydrateVisible(items, container) {
+          const cards = (container || document).querySelectorAll('[data-poster-title]');
+          const byId = new Map(items.map(function (i) { return [i.id, i]; }));
+          if (observer) observer.disconnect();
+          const runLookup = async function (card) {
+            const item = byId.get(card.getAttribute('data-id'));
+            if (!item) return;
+            const url = await resolvePoster(item);
+            if (url) applyImage(card, url, item.title);
+          };
+          if (!('IntersectionObserver' in window)) { cards.forEach(runLookup); return; }
+          observer = new IntersectionObserver(function (entries, obs) {
+            entries.forEach(function (entry) { if (!entry.isIntersecting) return; obs.unobserve(entry.target); runLookup(entry.target); });
+          }, { rootMargin: '250px' });
+          cards.forEach(function (card) {
+            const item = byId.get(card.getAttribute('data-id'));
+            if (!item) return;
+            const overrideUrl = getOverride(item.title);
+            const cacheKey = (item.type || 'MOVIE') + '::' + item.title;
+            if (overrideUrl) applyImage(card, overrideUrl, item.title);
+            else if (cache[cacheKey]) applyImage(card, cache[cacheKey], item.title);
+            else observer.observe(card);
+          });
+        }
+        function exportCache() { return { exportedAt: new Date().toISOString(), cache: cache, overrides: overrides }; }
+        function importCache(payload) {
+          if (!payload || typeof payload !== 'object') return false;
+          if (payload.cache && typeof payload.cache === 'object') { cache = Object.assign({}, cache, payload.cache); saveJsonStorage(POSTER_CACHE_KEY, cache); }
+          if (payload.overrides && typeof payload.overrides === 'object') { overrides = Object.assign({}, overrides, payload.overrides); saveJsonStorage(OVERRIDE_CACHE_KEY, overrides); }
+          return true;
+        }
+        function clearCache() { cache = {}; overrides = {}; stats.loaded = 0; stats.failed = 0; stats.lastError = ''; saveJsonStorage(POSTER_CACHE_KEY, cache); saveJsonStorage(OVERRIDE_CACHE_KEY, overrides); updateStatusText(); }
+        return { normaliseTitle: normaliseTitle, extractYear: extractYear, getOverride: getOverride, setOverride: setOverride, resolvePoster: resolvePoster, hydrateVisible: hydrateVisible, exportCache: exportCache, importCache: importCache, clearCache: clearCache };
+      })();
+
+      function parseCsvRows(text) {
+        const rows = []; let row = []; let cell = ''; let inQuotes = false;
+        for (let i = 0; i < text.length; i++) {
+          const ch = text[i], next = text[i + 1];
+          if (inQuotes) { if (ch === '"' && next === '"') { cell += '"'; i++; } else if (ch === '"') inQuotes = false; else cell += ch; }
+          else if (ch === '"') inQuotes = true;
+          else if (ch === ',') { row.push(cell.trim()); cell = ''; }
+          else if (ch === '\r' && next === '\n') { row.push(cell.trim()); rows.push(row); row = []; cell = ''; i++; }
+          else if (ch === '\n' || ch === '\r') { row.push(cell.trim()); rows.push(row); row = []; cell = ''; }
+          else cell += ch;
+        }
+        if (cell.length > 0 || row.length > 0) { row.push(cell.trim()); rows.push(row); }
+        return rows;
+      }
+      function normalisePlatforms(raw) {
+        const s = String(raw || '').toLowerCase(), list = [];
+        if (s.includes('plex')) list.push('Plex');
+        if (s.includes('google')) list.push('Google TV');
+        if (s.includes('youtube') || s.includes('yt')) list.push('YouTube');
+        if (!list.length && raw && String(raw).trim()) list.push(String(raw).trim());
+        return list.length ? list : ['Plex'];
+      }
+      function normaliseType(raw) {
+        const s = String(raw || '').trim().toUpperCase();
+        return (s.includes('TV') || s.includes('SERIES') || s.includes('SHOW')) ? 'TV' : 'MOVIE';
+      }
+      function csvToItems(csvText) {
+        const rows = parseCsvRows(csvText), items = [];
+        let titleIdx = 0, platformIdx = 1, typeIdx = 2, startRow = 0;
+        for (let i = 0; i < Math.min(rows.length, 6); i++) {
+          const lower = rows[i].map(function (c) { return c.toLowerCase(); });
+          const tCol = lower.findIndex(function (c) { return c === 'title' || c === 'name' || c === 'film' || c === 'movie'; });
+          if (tCol !== -1) {
+            titleIdx = tCol;
+            const pCol = lower.findIndex(function (c) { return c.includes('stream') || c.includes('platform') || c.includes('where'); });
+            const yCol = lower.findIndex(function (c) { return c.includes('type') || c.includes('tv') || c.includes('movie') || c.includes('format'); });
+            if (pCol !== -1) platformIdx = pCol; if (yCol !== -1) typeIdx = yCol; startRow = i + 1; break;
+          }
+        }
+        const now = Date.now();
+        for (let r = startRow; r < rows.length; r++) {
+          const cols = rows[r], title = (cols[titleIdx] || '').trim();
+          if (!title) continue;
+          const low = title.toLowerCase();
+          if (low === 'title' || low === 'search tool' || low === 'search') continue;
+          const type = normaliseType(cols[typeIdx] || 'MOVIE');
+          items.push({ id: 'csv-' + hashString(title + '|' + type) + '-' + r, title: title, platforms: normalisePlatforms(cols[platformIdx] || 'Plex'), type: type, addedAt: now - (rows.length - r) });
+        }
+        return items;
+      }
+      function saveCatalogueCache() { saveJsonStorage(CACHE_STORAGE_KEY, { items: state.items, lastSyncedAt: state.lastSyncedAt }); }
+      async function syncFromSheet(url, isSilent) {
+        const targetUrl = (url || state.sheetUrl || DEFAULT_SHEET_CSV_URL).trim();
+        if (!targetUrl) return false;
+        setSyncStatus('syncing', 'Syncing Sheet...'); el.refreshIcon.classList.add('animate-spin');
+        try {
+          const sep = targetUrl.includes('?') ? '&' : '?';
+          const res = await fetch(targetUrl + sep + '_t=' + Date.now(), { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const parsed = csvToItems(await res.text());
+          if (!parsed.length) throw new Error('No titles found in CSV');
+          state.items = parsed; state.lastSyncedAt = Date.now(); state.sheetUrl = targetUrl;
+          saveJsonStorage(SHEET_URL_STORAGE_KEY, targetUrl); saveCatalogueCache();
+          setSyncStatus('live', 'Live · ' + formatTime(state.lastSyncedAt));
+          applyFilters();
+          if (!isSilent) showToast('Synced ' + parsed.length.toLocaleString('en-GB') + ' titles from Google Sheet.', 'success');
+          return true;
+        } catch (e) {
+          setSyncStatus(state.lastSyncedAt ? 'cached' : 'offline', state.lastSyncedAt ? ('Cached · ' + formatTime(state.lastSyncedAt)) : 'Offline / Cached');
+          if (!isSilent) showToast('Sheet sync failed (' + (e && e.message ? e.message : 'network error') + '). Showing cached library.', 'error');
+          return false;
+        } finally { el.refreshIcon.classList.remove('animate-spin'); }
+      }
+      function buildAlphaBar() {
+        const letters = ['All', '#'].concat('ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''));
+        el.alphaBar.innerHTML = letters.map(function (letter) {
+          const active = state.letterFilter === letter;
+          return '<button type="button" data-letter="' + letter + '" class="alpha-btn shrink-0 rounded-lg border px-2.5 py-1 text-xs transition cursor-pointer ' + (active ? 'border-[#ff9900] bg-[#ff9900] text-[#0f0f11] font-bold' : 'border-white/10 bg-[#0f0f11] text-zinc-300 hover:border-white/25 font-semibold') + '">' + letter + '</button>';
+        }).join('');
+      }
+      function matchesPlatform(item) {
+        const p = item.platforms || [];
+        if (state.platformFilter === 'All') return true;
+        if (state.platformFilter === 'Both') return p.includes('Plex') && p.includes('Google TV');
+        return p.includes(state.platformFilter);
+      }
+      function applyFilters() {
+        const q = state.search.trim().toLowerCase();
+        const list = state.items.filter(function (item) {
+          if (state.typeFilter !== 'All' && item.type !== state.typeFilter) return false;
+          if (!matchesPlatform(item)) return false;
+          if (state.letterFilter !== 'All') {
+            const first = (item.title || '').trim().charAt(0).toUpperCase();
+            if (state.letterFilter === '#') { if (!/[0-9]/.test(first)) return false; } else if (first !== state.letterFilter) return false;
+          }
+          return !q || (item.title + ' ' + (item.platforms || []).join(' ') + ' ' + item.type).toLowerCase().includes(q);
+        });
+        if (state.sortBy === 'title-desc') list.sort(function (a, b) { return b.title.localeCompare(a.title, 'en-GB'); });
+        else if (state.sortBy === 'recent') list.sort(function (a, b) { return (b.addedAt || 0) - (a.addedAt || 0); });
+        else list.sort(function (a, b) { return a.title.localeCompare(b.title, 'en-GB'); });
+        state.filtered = list; state.displayLimit = PAGE_SIZE; renderHero(); renderGrid();
+      }
+      function renderHero() {
+        const pool = state.filtered.length ? state.filtered : state.items;
+        if (!pool.length) return;
+        const item = pool[state.heroIndex % pool.length], palette = getPalette(item.title);
+        el.heroBackdrop.style.background = 'linear-gradient(135deg, ' + palette[0] + ' 0%, ' + palette[1] + ' 55%, ' + palette[2] + ' 100%)';
+        el.heroType.textContent = item.type || 'MOVIE';
+        el.heroBadges.innerHTML = (item.platforms || []).map(function (p) { return platformBadgeHtml(p, 'sm'); }).join('');
+        el.heroTitle.textContent = item.title;
+        el.heroMeta.textContent = 'Available across ' + (item.platforms || ['Plex']).join(' & ') + ' in your personal collection.';
+        el.heroDetailsBtn.onclick = function () { openDetailModal(item.id); };
+        el.heroPosterImg.classList.add('hidden');
+        posterModule.resolvePoster(item).then(function (url) {
+          if (!url) return;
+          const currentPool = state.filtered.length ? state.filtered : state.items;
+          const currentItem = currentPool[state.heroIndex % currentPool.length];
+          if (currentItem && currentItem.id === item.id) { el.heroPosterImg.src = url; el.heroPosterImg.classList.remove('hidden'); }
+        });
+      }
+      function renderGrid() {
+        const total = state.filtered.length, visible = state.filtered.slice(0, state.displayLimit);
+        el.resultsCount.textContent = 'Showing ' + visible.length.toLocaleString('en-GB') + ' of ' + total.toLocaleString('en-GB') + ' titles';
+        el.mobileCountBadge.textContent = state.items.length.toLocaleString('en-GB') + ' titles';
+        if (!total) { el.grid.innerHTML = ''; el.emptyState.classList.remove('hidden'); el.loadMoreWrap.classList.add('hidden'); return; }
+        el.emptyState.classList.add('hidden');
+        el.grid.innerHTML = visible.map(function (item) {
+          const palette = getPalette(item.title);
+          const badges = (item.platforms || []).map(function (p) { return platformBadgeHtml(p, 'sm'); }).join('');
+          const monogram = escapeHtml((item.title || '?').replace(/^[^a-zA-Z0-9]+/, '').slice(0, 2).toUpperCase() || 'DF');
+          return '<article data-id="' + escapeHtml(item.id) + '" data-poster-title="' + escapeHtml(item.title) + '" class="poster-card group relative flex aspect-[2/3] cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-white/10 shadow-lg" style="background: linear-gradient(155deg, ' + palette[0] + ' 0%, ' + palette[1] + ' 58%, ' + palette[2] + ' 100%);">' +
+            '<div class="poster-pattern poster-grid-lines pointer-events-none absolute inset-0"></div>' +
+            '<div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-15"><span class="text-5xl font-black tracking-tighter text-white select-none">' + monogram + '</span></div>' +
+            '<img class="poster-img hidden pointer-events-none absolute inset-0 z-10 h-full w-full object-cover" alt="" />' +
+            '<div class="card-scrim pointer-events-none absolute inset-0 z-[15]"></div>' +
+            '<div class="relative z-20 flex items-start justify-between gap-1.5 p-2.5"><span class="rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-zinc-100 backdrop-blur-sm">' + escapeHtml(item.type || 'MOVIE') + '</span><span class="h-1.5 w-6 rounded-full opacity-80" style="background:' + palette[3] + '"></span></div>' +
+            '<div class="relative z-20 p-3"><h3 class="line-clamp-3 text-sm font-extrabold leading-snug text-white drop-shadow">' + escapeHtml(item.title) + '</h3><div class="mt-2 flex flex-wrap gap-1">' + badges + '</div></div></article>';
+        }).join('');
+        posterModule.hydrateVisible(visible, el.grid);
+        if (visible.length < total) { el.loadMoreWrap.classList.remove('hidden'); el.loadMoreWrap.classList.add('flex'); el.loadMoreInfo.textContent = 'Showing ' + visible.length.toLocaleString('en-GB') + ' of ' + total.toLocaleString('en-GB') + ' titles'; }
+        else { el.loadMoreWrap.classList.add('hidden'); el.loadMoreWrap.classList.remove('flex'); }
+      }
+      function openDetailModal(id) {
+        const item = state.items.find(function (i) { return i.id === id; }); if (!item) return;
+        state.activeItem = item; const palette = getPalette(item.title);
+        el.detailBanner.style.background = 'linear-gradient(135deg, ' + palette[0] + ' 0%, ' + palette[1] + ' 60%, ' + palette[2] + ' 100%)';
+        el.detailType.textContent = item.type || 'MOVIE'; el.detailTitle.textContent = item.title;
+        el.detailPlatforms.innerHTML = (item.platforms || []).map(function (p) { return platformBadgeHtml(p, 'lg'); }).join('');
+        el.detailPosterWrap.innerHTML = '<div class="flex aspect-[2/3] w-full flex-col justify-between p-3" style="background: linear-gradient(155deg, ' + palette[0] + ' 0%, ' + palette[1] + ' 60%, ' + palette[2] + ' 100%);"><span class="text-[10px] font-bold uppercase text-white/75">' + escapeHtml(item.type || 'MOVIE') + '</span><span class="text-xs font-extrabold leading-tight text-white">' + escapeHtml(item.title) + '</span></div>';
+        posterModule.resolvePoster(item).then(function (url) { if (url && state.activeItem && state.activeItem.id === item.id) el.detailPosterWrap.innerHTML = '<img src="' + escapeHtml(url) + '" alt="' + escapeHtml(item.title) + ' poster" class="aspect-[2/3] w-full object-cover" />'; });
+        el.detailModal.classList.remove('hidden'); el.detailModal.classList.add('flex');
+      }
+      function closeDetailModal() { el.detailModal.classList.add('hidden'); el.detailModal.classList.remove('flex'); state.activeItem = null; }
+      function openFormModal(item) {
+        el.platformError.classList.add('hidden');
+        if (item) { el.formModalTitle.textContent = 'Edit Title'; el.fieldId.value = item.id; el.fieldTitle.value = item.title; el.fieldType.value = item.type || 'MOVIE'; el.fieldPlex.checked = (item.platforms || []).includes('Plex'); el.fieldGoogleTV.checked = (item.platforms || []).includes('Google TV'); el.fieldYouTube.checked = (item.platforms || []).includes('YouTube'); el.fieldPosterUrl.value = posterModule.getOverride(item.title) || ''; }
+        else { el.formModalTitle.textContent = 'Add Title'; el.fieldId.value = ''; el.fieldTitle.value = ''; el.fieldType.value = 'MOVIE'; el.fieldPlex.checked = true; el.fieldGoogleTV.checked = false; el.fieldYouTube.checked = false; el.fieldPosterUrl.value = ''; }
+        el.formModal.classList.remove('hidden'); el.formModal.classList.add('flex');
+      }
+      function closeFormModal() { el.formModal.classList.add('hidden'); el.formModal.classList.remove('flex'); }
+      function openConfirmDelete(item) { state.pendingDeleteId = item.id; el.confirmMessage.textContent = 'Remove "' + item.title + '" from your local Dundasflix library?'; el.confirmModal.classList.remove('hidden'); el.confirmModal.classList.add('flex'); }
+      function closeConfirmDelete() { el.confirmModal.classList.add('hidden'); el.confirmModal.classList.remove('flex'); state.pendingDeleteId = null; }
+      function openSyncModal() { el.sheetUrlInput.value = state.sheetUrl || DEFAULT_SHEET_CSV_URL; el.tmdbKeyInput.value = state.tmdbApiKey || ''; el.syncModal.classList.remove('hidden'); el.syncModal.classList.add('flex'); }
+      function closeSyncModal() { el.syncModal.classList.add('hidden'); el.syncModal.classList.remove('flex'); }
+      function downloadFile(filename, content, mime) {
+        const blob = new Blob([content], { type: mime }), url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      }
+      function bindEvents() {
+        el.refreshSheetBtn.addEventListener('click', function () { syncFromSheet(state.sheetUrl, false); });
+        el.syncSheetBtn.addEventListener('click', openSyncModal); el.closeSyncBtn.addEventListener('click', closeSyncModal);
+        el.shareBtn.addEventListener('click', function () {
+          const shareUrl = window.location.href.split('#')[0];
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(shareUrl).then(function () { showToast('Share link copied to clipboard.', 'success'); }, function () { showToast(shareUrl, 'info'); });
+          else showToast(shareUrl, 'info');
+        });
+        el.addTitleBtn.addEventListener('click', function () { openFormModal(null); });
+        el.heroCycleBtn.addEventListener('click', function () { state.heroIndex += 1; renderHero(); });
+        el.searchInput.addEventListener('input', function (e) { state.search = e.target.value; applyFilters(); });
+        el.typeFilter.addEventListener('change', function (e) { state.typeFilter = e.target.value; applyFilters(); });
+        el.sortFilter.addEventListener('change', function (e) { state.sortBy = e.target.value; applyFilters(); });
+        el.platformChips.forEach(function (chip) {
+          chip.addEventListener('click', function () {
+            state.platformFilter = chip.getAttribute('data-platform') || 'All';
+            el.platformChips.forEach(function (c) { c.className = c === chip ? 'platform-chip rounded-full border border-[#ff9900] bg-[#ff9900] px-3 py-1.5 text-xs font-bold text-[#0f0f11] transition cursor-pointer' : 'platform-chip rounded-full border border-white/15 bg-[#0f0f11] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-white/30 cursor-pointer'; });
+            applyFilters();
+          });
+        });
+        el.alphaBar.addEventListener('click', function (e) { const btn = e.target.closest('.alpha-btn'); if (!btn) return; state.letterFilter = btn.getAttribute('data-letter') || 'All'; buildAlphaBar(); applyFilters(); });
+        function clearAllFilters() {
+          state.search = ''; state.typeFilter = 'All'; state.platformFilter = 'All'; state.letterFilter = 'All'; state.sortBy = 'title-asc';
+          el.searchInput.value = ''; el.typeFilter.value = 'All'; el.sortFilter.value = 'title-asc';
+          el.platformChips.forEach(function (c) { c.className = c.getAttribute('data-platform') === 'All' ? 'platform-chip rounded-full border border-[#ff9900] bg-[#ff9900] px-3 py-1.5 text-xs font-bold text-[#0f0f11] transition cursor-pointer' : 'platform-chip rounded-full border border-white/15 bg-[#0f0f11] px-3 py-1.5 text-xs font-semibold text-zinc-200 transition hover:border-white/30 cursor-pointer'; });
+          buildAlphaBar(); applyFilters();
+        }
+        el.clearFiltersQuick.addEventListener('click', clearAllFilters); el.clearFiltersEmpty.addEventListener('click', clearAllFilters);
+        el.loadMoreBtn.addEventListener('click', function () { state.displayLimit += PAGE_SIZE; renderGrid(); });
+        el.grid.addEventListener('click', function (e) { const card = e.target.closest('[data-id]'); if (card) openDetailModal(card.getAttribute('data-id')); });
+        el.closeDetailBtn.addEventListener('click', closeDetailModal); el.closeDetailFooterBtn.addEventListener('click', closeDetailModal);
+        el.editTitleBtn.addEventListener('click', function () { const current = state.activeItem; closeDetailModal(); if (current) openFormModal(current); });
+        el.deleteTitleBtn.addEventListener('click', function () { const current = state.activeItem; closeDetailModal(); if (current) openConfirmDelete(current); });
+        el.closeFormBtn.addEventListener('click', closeFormModal); el.cancelFormBtn.addEventListener('click', closeFormModal);
+        el.titleForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          const title = el.fieldTitle.value.trim(), type = el.fieldType.value, platforms = [];
+          if (el.fieldPlex.checked) platforms.push('Plex'); if (el.fieldGoogleTV.checked) platforms.push('Google TV'); if (el.fieldYouTube.checked) platforms.push('YouTube');
+          if (!title) return; if (!platforms.length) { el.platformError.classList.remove('hidden'); return; }
+          el.platformError.classList.add('hidden');
+          const existingId = el.fieldId.value;
+          if (existingId) { const idx = state.items.findIndex(function (i) { return i.id === existingId; }); if (idx !== -1) state.items[idx] = Object.assign({}, state.items[idx], { title: title, type: type, platforms: platforms }); }
+          else state.items.unshift({ id: 'local-' + Date.now(), title: title, type: type, platforms: platforms, addedAt: Date.now() });
+          posterModule.setOverride(title, el.fieldPosterUrl.value.trim());
+          saveCatalogueCache(); closeFormModal(); applyFilters(); showToast('Saved "' + title + '".', 'success');
+        });
+        el.cancelDeleteBtn.addEventListener('click', closeConfirmDelete);
+        el.confirmDeleteBtn.addEventListener('click', function () { if (!state.pendingDeleteId) return; state.items = state.items.filter(function (i) { return i.id !== state.pendingDeleteId; }); saveCatalogueCache(); closeConfirmDelete(); applyFilters(); showToast('Title removed.', 'info'); });
+        el.fetchSheetBtn.addEventListener('click', function () { syncFromSheet(el.sheetUrlInput.value.trim() || DEFAULT_SHEET_CSV_URL, false).then(function (ok) { if (ok) closeSyncModal(); }); });
+        el.resetSheetUrlBtn.addEventListener('click', function () { state.sheetUrl = DEFAULT_SHEET_CSV_URL; el.sheetUrlInput.value = DEFAULT_SHEET_CSV_URL; saveJsonStorage(SHEET_URL_STORAGE_KEY, DEFAULT_SHEET_CSV_URL); showToast('Reset to default Google Sheet CSV URL.', 'info'); });
+        function handleCsvFile(file) {
+          if (!file) return; const reader = new FileReader();
+          reader.onload = function (ev) {
+            const parsed = csvToItems(String(ev.target.result || ''));
+            if (!parsed.length) { showToast('No valid rows found in CSV.', 'error'); return; }
+            state.items = parsed; state.lastSyncedAt = Date.now(); saveCatalogueCache(); setSyncStatus('cached', 'CSV · ' + formatTime(state.lastSyncedAt)); applyFilters(); closeSyncModal(); showToast('Imported ' + parsed.length.toLocaleString('en-GB') + ' titles from CSV.', 'success');
+          };
+          reader.readAsText(file);
+        }
+        el.importCsvInput.addEventListener('change', function (e) { handleCsvFile(e.target.files && e.target.files[0]); e.target.value = ''; });
+        el.csvDropZone.addEventListener('dragover', function (e) { e.preventDefault(); el.csvDropZone.classList.add('border-[#ff9900]'); });
+        el.csvDropZone.addEventListener('dragleave', function () { el.csvDropZone.classList.remove('border-[#ff9900]'); });
+        el.csvDropZone.addEventListener('drop', function (e) { e.preventDefault(); el.csvDropZone.classList.remove('border-[#ff9900]'); handleCsvFile(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]); });
+        el.saveTmdbKeyBtn.addEventListener('click', function () { state.tmdbApiKey = el.tmdbKeyInput.value.trim(); saveJsonStorage(TMDB_KEY_STORAGE_KEY, state.tmdbApiKey); showToast(state.tmdbApiKey ? 'Saved TMDb API key.' : 'Cleared TMDb API key.', 'success'); renderGrid(); });
+        el.exportPostersBtn.addEventListener('click', function () { downloadFile('posters.json', JSON.stringify(posterModule.exportCache(), null, 2), 'application/json'); showToast('Exported posters.json.', 'success'); });
+        el.importPostersInput.addEventListener('change', function (e) {
+          const file = e.target.files && e.target.files[0]; if (!file) return; const reader = new FileReader();
+          reader.onload = function (ev) { try { posterModule.importCache(JSON.parse(String(ev.target.result || '{}'))); renderGrid(); showToast('Imported poster cache.', 'success'); } catch (err) { showToast('Invalid poster cache JSON.', 'error'); } };
+          reader.readAsText(file); e.target.value = '';
+        });
+        el.clearPostersBtn.addEventListener('click', function () { posterModule.clearCache(); renderGrid(); showToast('Cleared poster cache and overrides.', 'info'); });
+        el.exportJsonBtn.addEventListener('click', function () { downloadFile('dundasflix-library.json', JSON.stringify(state.items, null, 2), 'application/json'); showToast('Exported JSON library.', 'success'); });
+        el.exportCsvBtn.addEventListener('click', function () {
+          const lines = ['Title,Stream on,TV or Movie'];
+          state.items.forEach(function (i) { lines.push(['"' + String(i.title || '').replace(/"/g, '""') + '"', '"' + String((i.platforms || []).join(', ')).replace(/"/g, '""') + '"', i.type || 'MOVIE'].join(',')); });
+          downloadFile('dundasflix-library.csv', lines.join('\n'), 'text/csv;charset=utf-8'); showToast('Exported CSV library.', 'success');
+        });
+        el.importJsonInput.addEventListener('change', function (e) {
+          const file = e.target.files && e.target.files[0]; if (!file) return; const reader = new FileReader();
+          reader.onload = function (ev) {
+            try { const parsed = JSON.parse(String(ev.target.result || '[]')); if (!Array.isArray(parsed) || !parsed.length) throw new Error('Empty'); state.items = parsed; saveCatalogueCache(); applyFilters(); closeSyncModal(); showToast('Imported ' + parsed.length.toLocaleString('en-GB') + ' titles.', 'success'); }
+            catch (err) { showToast('Invalid JSON library file.', 'error'); }
+          };
+          reader.readAsText(file); e.target.value = '';
+        });
+        [el.detailModal, el.formModal, el.confirmModal, el.syncModal].forEach(function (modal) {
+          modal.addEventListener('click', function (e) { if (e.target === modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); } });
+        });
+      }
+
+      state.sheetUrl = loadJsonStorage(SHEET_URL_STORAGE_KEY, DEFAULT_SHEET_CSV_URL) || DEFAULT_SHEET_CSV_URL;
+      state.tmdbApiKey = loadJsonStorage(TMDB_KEY_STORAGE_KEY, '') || '';
+      const cached = loadJsonStorage(CACHE_STORAGE_KEY, null);
+      if (cached && Array.isArray(cached.items) && cached.items.length) { state.items = cached.items; state.lastSyncedAt = cached.lastSyncedAt || null; setSyncStatus('cached', 'Cached · ' + (formatTime(state.lastSyncedAt) || 'Ready')); }
+      else setSyncStatus('syncing', 'Loading...');
+      buildAlphaBar(); bindEvents(); applyFilters(); syncFromSheet(state.sheetUrl, true);
+    })();
+  </script>
+</body>
+</html>
